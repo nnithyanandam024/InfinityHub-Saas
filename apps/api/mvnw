@@ -1,0 +1,22 @@
+#!/bin/sh
+set -eu
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+
+if command -v mvn >/dev/null 2>&1; then
+  exec mvn -f "$SCRIPT_DIR/pom.xml" "$@"
+fi
+
+MVN_BIN="$(find "${HOME}/.m2/wrapper/dists" -name mvn -type f 2>/dev/null | head -n 1 || true)"
+if [ -n "$MVN_BIN" ]; then
+  exec "$MVN_BIN" -f "$SCRIPT_DIR/pom.xml" "$@"
+fi
+
+echo "Installing Apache Maven 3.9.11 into ~/.m2/wrapper/dists..."
+DIST_DIR="${HOME}/.m2/wrapper/dists/apache-maven-3.9.11/bin-dist"
+mkdir -p "$DIST_DIR"
+curl -fsSL "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.9.11/apache-maven-3.9.11-bin.zip" -o "$DIST_DIR/maven.zip"
+unzip -q "$DIST_DIR/maven.zip" -d "$DIST_DIR"
+rm -f "$DIST_DIR/maven.zip"
+MVN_BIN="$(find "$DIST_DIR" -name mvn -type f | head -n 1)"
+chmod +x "$MVN_BIN"
+exec "$MVN_BIN" -f "$SCRIPT_DIR/pom.xml" "$@"

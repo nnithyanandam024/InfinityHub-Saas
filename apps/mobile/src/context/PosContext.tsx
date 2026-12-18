@@ -16,6 +16,7 @@ import { useAuth } from './AuthContext';
 import { calculateItemGst, buildHsnSummary } from '../utils/mobileGstUtils';
 import { numberToIndianWords } from '../utils/mobileNumberToWords';
 import { generateUpiIntentUri } from '../utils/mobileUpiQr';
+import { offlineQueueService } from '../database/offlineQueueService';
 
 export interface PosTaxConfig {
   gstin: string;
@@ -90,6 +91,8 @@ interface PosContextType {
     reference?: string
   ) => Promise<void>;
   refreshPosData: () => Promise<void>;
+  pendingSyncCount: number;
+  syncPendingBills: () => Promise<{ synced: number; remaining: number }>;
 }
 
 const DEFAULT_TAX_CONFIG: PosTaxConfig = {
@@ -519,8 +522,27 @@ export const PosProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   ]);
   const [taxConfig, setTaxConfig] = useState<PosTaxConfig>(DEFAULT_TAX_CONFIG);
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [pendingSyncCount, setPendingSyncCount] = useState<number>(0);
 
   const tenantId = tenant?.id || 'tenant-city-retail';
+
+  const refreshPendingSyncCount = useCallback(async () => {
+    try {
+      const rows = await offlineQueueService.getPendingBills(tenantId);
+      setPendingSyncCount(rows.length);
+    } catch {
+      // ignore
+    }
+  }, [tenantId]);
+
+  const syncPendingBills = useCallback(async () => {
+    const res = await offlineQueueService.flushPendingBills(tenantId);
+    setPendingSyncCount(res.remaining);
+    if (res.synced > 0) {
+      loadPosData();
+    }
+    return res;
+  }, [tenantId]);
 
   // Load Initial POS Data
   const loadPosData = useCallback(async () => {
@@ -529,6 +551,9 @@ export const PosProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       const data = await apiClient.pos.getInitData(tenantId);
       if (data) {
+        if (data.products && data.products.length > 0) {
+          await offlineQueueService.cacheCatalog(tenantId, data.products);
+        }
         if (data.currentShift) setCurrentShift(data.currentShift);
         if (data.recentInvoices && data.recentInvoices.length > 0) {
           setInvoices(data.recentInvoices);
@@ -570,7 +595,8 @@ export const PosProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   useEffect(() => {
     loadPosData();
-  }, [loadPosData]);
+    refreshPendingSyncCount();
+  }, [loadPosData, refreshPendingSyncCount]);
 
   // Add Item to Cart
   const addToCart = useCallback((product: Product, quantity: number = 1) => {
@@ -793,14 +819,16 @@ export const PosProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  // Complete Checkout
+  // Complete Checkout (Idempotent clientUuid + SQLite Offline Queue + Java SHA-256 Receipt Signing)
   const checkout = async (paymentData: {
     payments: PosPaymentRecord[];
     tenderedAmount?: number;
     changeDue?: number;
     notes?: string;
   }): Promise<{ order: PosOrder; invoice: Invoice }> => {
+    const clientUuid = `mob-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     const payload = {
+      clientUuid,
       cashierId: user?.id || 'usr-mobile',
       cashierName: user?.name || 'Mobile Cashier',
       customerId: selectedCustomer?.id,
@@ -822,7 +850,13 @@ export const PosProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       loadPosData();
       return res;
     } catch {
-      // Offline fallback invoice generation
+      // Offline SQLite Queue + Cryptographic Receipt Signature via Native Java Bridge
+      const { signatureHash } = await offlineQueueService.enqueueOfflineBill(
+        tenantId,
+        clientUuid,
+        payload
+      );
+      await refreshPendingSyncCount();
       const invoiceNumber = `INV-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
       const orderId = `ord-${Date.now()}`;
       const now = new Date().toISOString();
@@ -982,7 +1016,9 @@ export const PosProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         checkout,
         processReturn,
         recordCustomerPayment,
-        refreshPosData: loadPosData
+        refreshPosData: loadPosData,
+        pendingSyncCount,
+        syncPendingBills
       }}
     >
       {children}

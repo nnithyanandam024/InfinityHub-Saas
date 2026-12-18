@@ -16,6 +16,7 @@ import { Icon } from '../../components/common/Icon';
 import { Button } from '../../components/common/Button';
 import { Invoice } from '@infinityhub/types';
 import { generateUpiQrImageUrl } from '../../utils/mobileUpiQr';
+import { InfinityHubBridge } from '../../native/InfinityHubBridge';
 
 export const PosReceiptScreen: React.FC<{ route: any; navigation: any }> = ({
   route,
@@ -54,11 +55,38 @@ export const PosReceiptScreen: React.FC<{ route: any; navigation: any }> = ({
     }
   };
 
-  const handlePrint = () => {
-    Alert.alert(
-      'Thermal Printer Connected',
-      `Sent 80mm ESC/POS command to Bluetooth thermal printer for invoice ${invoice.invoiceNumber}.`
-    );
+  const handlePrint = async () => {
+    try {
+      const signature = await InfinityHubBridge.signReceiptPayload(
+        JSON.stringify({
+          invoiceNumber: invoice.invoiceNumber,
+          tenantId: invoice.tenantId,
+          grandTotal: invoice.grandTotal
+        })
+      );
+      const printers = await InfinityHubBridge.listBondedThermalPrinters();
+      if (printers.length > 0) {
+        const res = await InfinityHubBridge.printEscPosReceipt(printers[0].address, {
+          ...invoice,
+          signatureHash: signature.sha256
+        });
+        Alert.alert(
+          'Printed via Bluetooth ESC/POS',
+          `Sent ${res.bytesSent} bytes to ${printers[0].name} (${printers[0].address}).\nSignature: ${signature.sha256.slice(0, 16)}...`
+        );
+      } else {
+        const preview = await InfinityHubBridge.buildEscPosPreview({
+          ...invoice,
+          signatureHash: signature.sha256
+        });
+        Alert.alert(
+          'ESC/POS Thermal Buffer Ready',
+          `Generated ${preview.byteLength} ESC/POS bytes (${signature.algorithm}).\nPair a Bluetooth 80mm thermal printer in Android settings to print directly.\nSHA-256: ${signature.sha256.slice(0, 16)}...`
+        );
+      }
+    } catch (err: any) {
+      Alert.alert('Thermal Printer Notice', err?.message || 'Unable to connect to printer');
+    }
   };
 
   return (

@@ -1,0 +1,52 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: infinityhub-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-infinityhub}
+      POSTGRES_USER: ${POSTGRES_USER:-infinityhub}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-infinityhub_secret}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - infinityhub_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-infinityhub} -d ${POSTGRES_DB:-infinityhub}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile
+    container_name: infinityhub-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      API_PORT: 4000
+      POSTGRES_DB: ${POSTGRES_DB:-infinityhub}
+      POSTGRES_USER: ${POSTGRES_USER:-infinityhub}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-infinityhub_secret}
+      JWT_SECRET: ${JWT_SECRET:-aW5maW5pdHlodWItcHJvZHVjdGlvbi1zZWNyZXQta2V5LTIwMjYtbXVsdGktdGVuYW50LXNhYXM=}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:5173}
+    ports:
+      - "${API_PORT:-4000}:4000"
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    container_name: infinityhub-web
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+
+volumes:
+  infinityhub_pgdata:

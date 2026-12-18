@@ -41,3 +41,13 @@ apps/mobile/android/.gradle/
 apps/mobile/android/build/
 apps/mobile/ios/build/
 apps/mobile/ios/Pods/
+
+# Spring Boot / Maven build outputs
+apps/api/target/
+
+# Generated JS/DTS outputs in mobile src
+apps/mobile/App.js
+apps/mobile/App.d.ts
+apps/mobile/src/**/*.js
+apps/mobile/src/**/*.d.ts
+!apps/mobile/src/types/ambient.d.ts

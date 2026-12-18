@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState } from 'react';
 import { Role } from '@infinityhub/types';
+import { apiClient } from '@infinityhub/api-client';
 
 export interface AuthUser {
   id: string;
@@ -134,8 +135,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Start with unauthenticated user so login screen and 1-tap sample store accounts are displayed
   const [user, setUser] = useState<AuthUser | null>(null);
 
-  const login = (email: string, _pass: string): boolean => {
+  const login = (email: string, pass: string): boolean => {
     const emailNorm = email.trim().toLowerCase();
+    // Fire background JWT handshake against Spring Boot API if reachable
+    apiClient.auth.login(emailNorm, pass || 'password123').then((res) => {
+      if (res?.user) {
+        setUser({
+          id: res.user.id,
+          name: res.user.name,
+          email: res.user.email,
+          role: res.user.role,
+          tenantId: res.user.tenantId || 'tenant-abc-supermarket',
+          tenantName: res.user.tenantName || 'InfinityHub Store'
+        });
+      }
+    }).catch(() => {
+      // Offline mode continues using cached/persona session
+    });
+
     const persona = DEMO_PERSONAS.find(p => {
       const pEmail = p.email.toLowerCase();
       if (pEmail === emailNorm) return true;
@@ -186,6 +203,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const loginAsPersona = (personaKey: string) => {
     const persona = DEMO_PERSONAS.find(p => p.key === personaKey) || DEMO_PERSONAS[0];
+    apiClient.auth.login(persona.email, 'password123').catch(() => {});
     setUser({
       id: persona.key,
       name: persona.name,
@@ -197,6 +215,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = () => {
+    apiClient.auth.logout().catch(() => {});
     setUser(null);
   };
 

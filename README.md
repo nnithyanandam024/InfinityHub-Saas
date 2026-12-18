@@ -69,16 +69,42 @@ InfinityHub enforces **strict cryptographic and logical segregation between the 
 SaaSProject/
 │
 ├── apps/
-│   ├── web/                     # React 18 / 19 + Vite + Tailwind CSS + Lucide React + TanStack Table
-│   └── mobile/                  # Pure React Native CLI Application (Native android/ and ios/)
+│   ├── api/                     # Java 21 + Spring Boot 3 + PostgreSQL + Flyway + Spring Security JWT
+│   │   ├── mvnw / mvnw.cmd      # Maven Wrapper scripts
+│   │   ├── pom.xml              # Spring Boot 3.4.5, JPA, Hibernate @Filter, Flyway, jjwt, JUnit 5
+│   │   ├── Dockerfile
+│   │   └── src/
+│   │       ├── main/java/com/infinityhub/api/
+│   │       │   ├── auth/        # JWT login, Refresh Token rotation, Team RBAC
+│   │       │   ├── common/      # BaseTenantEntity (@FilterDef/@Filter), GlobalExceptionHandler
+│   │       │   ├── inventory/   # Products, Suppliers, Purchases, @Version Stock Ledger
+│   │       │   ├── platform/    # SUPER_ADMIN Tenant, Plans, Module Subscriptions
+│   │       │   ├── pos/         # Idempotent client_uuid checkout, split payments, shifts
+│   │       │   └── security/    # OncePerRequestFilter, TenantContext, TenantFilterAspect
+│   │       ├── main/resources/db/migration/
+│   │       │   ├── V1__init_schema.sql
+│   │       │   └── V2__seed_demo_data.sql
+│   │       └── test/java/com/infinityhub/api/
+│   │           ├── inventory/ConcurrentStockDeductionTest.java
+│   │           └── security/RoleScopeSecurityTest.java, TenantIsolationIntegrationTest.java
+│   ├── web/                     # React 19 + Vite + Tailwind CSS + TanStack Table + Nginx Dockerfile
+│   └── mobile/                  # Pure React Native CLI + TypeScript + SQLite Queue + Java Native Bridge
+│       └── android/app/src/main/java/com/infinityhub/mobile/
+│           ├── InfinityHubDbHelper.java        # Native SQLite (cached_products + offline_bills_queue)
+│           ├── OfflineSqliteModule.java        # RN Bridge for PENDING_SYNC offline queue
+│           ├── InfinityHubPosBridgeModule.java # Bluetooth ESC/POS thermal printer + SHA-256/AES receipt signing
+│           └── InfinityHubNativePackage.java   # ReactPackage registration
 │
 ├── packages/
+│   ├── api-client/              # Unified HTTP client with JWT Bearer injection & auto refresh rotation
 │   ├── types/                   # Unified TypeScript interfaces (Scoped Auth, Product, Tenant, User)
 │   ├── validation/              # Shared Zod validation schemas
 │   ├── constants/               # Roles, scoped permissions, modules, statuses
-│   ├── ui/                      # Shared design tokens (InfinityTech aesthetic) & formatters
+│   ├── ui/                      # Shared design tokens & formatters
 │   └── config/                  # Shared environment & TypeScript configurations
 │
+├── docker-compose.yml           # Full stack: PostgreSQL 16 + Spring Boot API (:4000) + React Web (:3000)
+├── .env.example                 # Environment variable template
 ├── package.json                 # Monorepo workspaces definition
 ├── tsconfig.json                # TypeScript solution references
 └── README.md
@@ -86,7 +112,77 @@ SaaSProject/
 
 ---
 
-## 4. Key Web Workflows & Routes
+## 4. Database ER Diagram (PostgreSQL + Flyway)
+
+```mermaid
+erDiagram
+    PLANS ||--o{ TENANTS : "defines quotas"
+    TENANTS ||--o{ TENANT_MODULE_SUBSCRIPTIONS : "subscribes"
+    TENANTS ||--o{ USERS : "employs"
+    USERS ||--o{ REFRESH_TOKENS : "rotates"
+    TENANTS ||--o{ CATEGORIES : "organizes"
+    TENANTS ||--o{ SUPPLIERS : "sources from"
+    TENANTS ||--o{ PRODUCTS : "owns"
+    PRODUCTS ||--o{ INVENTORY : "tracks balances"
+    TENANTS ||--o{ PURCHASES : "records"
+    PURCHASES ||--o{ PURCHASE_ITEMS : "contains"
+    TENANTS ||--o{ STOCK_LEDGER : "audits movements"
+    TENANTS ||--o{ REGISTER_SHIFTS : "opens drawer"
+    TENANTS ||--o{ ORDERS : "bills"
+    ORDERS ||--o{ ORDER_ITEMS : "line items"
+    ORDERS ||--o{ PAYMENTS : "split tenders"
+    ORDERS ||--|| INVOICES : "issues receipt"
+```
+
+---
+
+## 5. Quick Start (Docker Compose & Local Dev)
+
+Copy the environment template before launching:
+
+```bash
+cp .env.example .env
+```
+
+### Option A: One-Command Full Stack (`PostgreSQL + Spring Boot API + React Web`)
+```bash
+docker compose up --build
+```
+- **Web App:** `http://localhost:3000`
+- **Spring Boot API:** `http://localhost:4000` (Flyway automatically runs `V1__init_schema.sql` & `V2__seed_demo_data.sql`)
+- **PostgreSQL:** `localhost:5432`
+
+### Option B: Local Development
+```bash
+# 1. Start PostgreSQL (via Docker or local Postgres 16)
+docker compose up -d postgres
+
+# 2. Start Java 21 Spring Boot Backend (port 4000)
+npm run dev:api
+
+# 3. Install JS workspace dependencies & run Web App (port 3000)
+npm install
+npm run dev:web
+```
+
+---
+
+## 6. Automated Verification & Tests
+
+```bash
+# Backend JUnit 5 + Mockito + Flyway Integration Tests (Tenant Isolation, RBAC, Optimistic Locking)
+cd apps/api && ./mvnw test        # Windows: .\mvnw.cmd test
+
+# Web TypeScript & Production Vite Build
+npm run build:web
+
+# Mobile TypeScript Check
+npm run type-check --workspace=@infinityhub/mobile
+```
+
+---
+
+## 7. Key Web Workflows & Routes
 
 | Route | Purpose | Target Audience |
 |---|---|---|
@@ -99,50 +195,26 @@ SaaSProject/
 
 ---
 
-## 5. Web Application Setup & Execution
+## 8. Mobile Application (Pure React Native CLI)
 
-From the workspace root:
-
-```bash
-# 1. Install all dependencies across monorepo
-npm install
-
-# 2. Start the web application in dev mode
-npm run dev:web
-
-# 3. Verify production build
-npm run build --workspace=apps/web
-```
-
-The application runs at `http://localhost:3000`.
-
----
-
-## 6. Mobile Application (Pure React Native CLI)
-
-> **Expo is not used.** The mobile application is structured with native `android/` and `ios/` projects.
-
-To run on Android:
+> **Expo is not used.** The mobile application includes native `android/` and `ios/` projects, a local SQLite offline queue (`OfflineSqliteModule.java`), and a Bluetooth ESC/POS + receipt signing Java bridge (`InfinityHubPosBridgeModule.java`).
 
 ```bash
 # Ensure an Android emulator or USB debug device is connected
 npm run android --workspace=@infinityhub/mobile
 ```
 
-To run on iOS (macOS required):
-
-```bash
-cd apps/mobile/ios && pod install && cd ../../..
-npm run ios --workspace=@infinityhub/mobile
-```
-
 ---
 
-## 7. Development Credentials & Identities
+## 9. Seeded Demo Accounts (Flyway `V2__seed_demo_data.sql`)
 
-| Role | Email | Password | Scope | Boundaries |
+All seeded accounts use password: **`password123`**
+
+| Role | Email | Tenant | Scope | Access Summary |
 |---|---|---|---|---|
-| **Super Admin** | `admin@infinityhub.io` | `admin123` | `platform` | SaaS platform management, plan quotas, module catalog. Blocked from customer records. |
-| **Tenant Owner** | `rajesh@abcsupermarket.in` | `password` | `tenant` | Full store configuration, catalog CRUD, stock adjustments, purchases, reports. |
-| **Store Manager** | `kavitha.mgr@abcsupermarket.in` | `password` | `tenant` | Catalog updates, purchases receipt, stock adjustments, reports. |
-| **Store Staff** | `manoj.staff@abcsupermarket.in` | `password` | `tenant` | Read-only catalog and stock inquiry (restricted mutations). |
+| **Super Admin** | `admin@infinityhub.io` | *None* | `platform` | Tenant management, plan limits, module toggles. Blocked from customer business data (`403`). |
+| **Tenant Owner** | `rajesh@abcsupermarket.in` | `ABC Supermarket` | `tenant` | Full catalog CRUD, purchases, stock adjustments, valuation reports, POS, and team roles. |
+| **Store Manager** | `kavitha@abcsupermarket.in` | `ABC Supermarket` | `tenant` | Product CRUD, purchase inflows, stock adjustments, POS checkout & voids. |
+| **Store Staff** | `manoj@abcsupermarket.in` | `ABC Supermarket` | `tenant` | Product/stock lookup and POS billing. Blocked from stock adjustments, valuation, and team management (`403`). |
+| **Tenant Owner** | `arvind@cityretailtools.com` | `City Retail Hardware` | `tenant` | Isolated hardware store workspace (`tenant-city-retail`). |
+| **Tenant Owner** | `rahul@xyzbistro.com` | `XYZ Gourmet Bistro` | `tenant` | Isolated restaurant workspace (`tenant-xyz-restaurant`). |

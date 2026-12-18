@@ -2,17 +2,10 @@
   "name": "@infinityhub/api",
   "version": "1.0.0",
   "private": true,
-  "type": "module",
   "scripts": {
-    "dev": "tsx src/server.ts",
-    "start": "tsx src/server.ts",
-    "build": "tsc"
-  },
-  "dependencies": {
-    "@infinityhub/types": "*",
-    "@infinityhub/constants": "*"
-  },
-  "devDependencies": {
-    "typescript": "^5.7.3"
+    "dev": "mvnw.cmd spring-boot:run",
+    "start": "mvnw.cmd spring-boot:run",
+    "build": "mvnw.cmd package -DskipTests",
+    "test": "mvnw.cmd test"
   }
 }

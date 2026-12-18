@@ -56,9 +56,35 @@ export interface SyncEvent<T = any> {
 
 // Smart default base URL resolution
 let customBaseUrl: string | null = null;
+let accessTokenMem: string | null = null;
+let refreshTokenMem: string | null = null;
+let refreshPromise: Promise<boolean> | null = null;
+let onTokensUpdated: ((tokens: { accessToken: string | null; refreshToken: string | null }) => void) | null = null;
 
 export function setApiBaseUrl(url: string) {
   customBaseUrl = url.replace(/\/+$/, '');
+}
+
+export function setAuthTokens(tokens: { accessToken: string | null; refreshToken?: string | null }) {
+  accessTokenMem = tokens.accessToken;
+  if (tokens.refreshToken !== undefined) {
+    refreshTokenMem = tokens.refreshToken;
+  }
+  onTokensUpdated?.({ accessToken: accessTokenMem, refreshToken: refreshTokenMem });
+}
+
+export function clearAuthTokens() {
+  accessTokenMem = null;
+  refreshTokenMem = null;
+  onTokensUpdated?.({ accessToken: null, refreshToken: null });
+}
+
+export function getAccessToken(): string | null {
+  return accessTokenMem;
+}
+
+export function onAuthTokenChange(cb: (tokens: { accessToken: string | null; refreshToken: string | null }) => void) {
+  onTokensUpdated = cb;
 }
 
 export function getApiBaseUrl(): string {
@@ -77,12 +103,45 @@ export function getApiBaseUrl(): string {
   return 'http://10.0.2.2:4000';
 }
 
-async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+async function attemptTokenRefresh(): Promise<boolean> {
+  if (!refreshTokenMem) return false;
+  if (refreshPromise) return refreshPromise;
+
+  refreshPromise = (async () => {
+    try {
+      const base = getApiBaseUrl();
+      const res = await fetch(`${base}/api/v1/auth/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken: refreshTokenMem })
+      });
+      if (!res.ok) {
+        clearAuthTokens();
+        return false;
+      }
+      const data = await res.json();
+      setAuthTokens({
+        accessToken: data.accessToken,
+        refreshToken: data.refreshToken
+      });
+      return true;
+    } catch {
+      return false;
+    } finally {
+      refreshPromise = null;
+    }
+  })();
+
+  return refreshPromise;
+}
+
+async function request<T>(endpoint: string, options: RequestInit = {}, isRetry = false): Promise<T> {
   const base = getApiBaseUrl();
   const url = `${base}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
 
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
+    ...(accessTokenMem ? { Authorization: `Bearer ${accessTokenMem}` } : {}),
     ...(options.headers as Record<string, string> || {})
   };
 
@@ -90,6 +149,13 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     ...options,
     headers
   });
+
+  if (response.status === 401 && !isRetry && !endpoint.startsWith('/api/v1/auth/')) {
+    const refreshed = await attemptTokenRefresh();
+    if (refreshed) {
+      return request<T>(endpoint, options, true);
+    }
+  }
 
   if (!response.ok) {
     const errText = await response.text();
@@ -106,9 +172,110 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   return response.json();
 }
 
+export interface AuthTokenResponse {
+  accessToken: string;
+  refreshToken: string;
+  tokenType: string;
+  expiresInMs: number;
+  user: any;
+}
+
 export const apiClient = {
   setBaseUrl: setApiBaseUrl,
   getBaseUrl: getApiBaseUrl,
+  setAuthTokens,
+  clearAuthTokens,
+  getAccessToken,
+  onAuthTokenChange,
+
+  // ============================================================
+  // AUTHENTICATION & TEAM MANAGEMENT
+  // ============================================================
+  auth: {
+    async login(email: string, password: string): Promise<AuthTokenResponse> {
+      const res = await request<AuthTokenResponse>('/api/v1/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ email, password })
+      });
+      setAuthTokens({ accessToken: res.accessToken, refreshToken: res.refreshToken });
+      return res;
+    },
+
+    async me(): Promise<any> {
+      return request<any>('/api/v1/auth/me');
+    },
+
+    async changePassword(currentPassword: string, newPassword: string): Promise<{ success: boolean }> {
+      return request<{ success: boolean }>('/api/v1/auth/change-password', {
+        method: 'POST',
+        body: JSON.stringify({ currentPassword, newPassword })
+      });
+    },
+
+    async logout(): Promise<void> {
+      const token = refreshTokenMem;
+      clearAuthTokens();
+      try {
+        await request('/api/v1/auth/logout', {
+          method: 'POST',
+          body: JSON.stringify({ refreshToken: token })
+        });
+      } catch {
+        // ignore logout network errors
+      }
+    }
+  },
+
+  admin: {
+    async getOverview(): Promise<any> {
+      return request<any>('/api/v1/admin/overview');
+    },
+    async getTenants(): Promise<any[]> {
+      return request<any[]>('/api/v1/admin/tenants');
+    },
+    async getTenantById(id: string): Promise<any> {
+      return request<any>(`/api/v1/admin/tenants/${encodeURIComponent(id)}`);
+    },
+    async provisionTenant(payload: any): Promise<any> {
+      return request<any>('/api/v1/admin/tenants', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+    },
+    async updateTenantStatus(id: string, status: string): Promise<any> {
+      return request<any>(`/api/v1/admin/tenants/${encodeURIComponent(id)}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status })
+      });
+    },
+    async toggleModule(id: string, moduleId: string, enabled: boolean): Promise<any> {
+      return request<any>(`/api/v1/admin/tenants/${encodeURIComponent(id)}/modules`, {
+        method: 'POST',
+        body: JSON.stringify({ moduleId, enabled })
+      });
+    },
+    async getPlans(): Promise<any[]> {
+      return request<any[]>('/api/v1/admin/plans');
+    }
+  },
+
+  team: {
+    async list(): Promise<any[]> {
+      return request<any[]>('/api/v1/team');
+    },
+    async createMember(payload: { name: string; email: string; password: string; role: string }): Promise<any> {
+      return request<any>('/api/v1/team', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+    },
+    async updateMember(userId: string, payload: { role: string; status: string }): Promise<any> {
+      return request<any>(`/api/v1/team/${encodeURIComponent(userId)}`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload)
+      });
+    }
+  },
 
   // ============================================================
   // INVENTORY DOMAIN (Retail & Store Catalog Operations)
@@ -221,6 +388,10 @@ export const apiClient = {
 
     async getStockMovements(tenantId: string): Promise<StockMovement[]> {
       return request<StockMovement[]>(`/api/v1/inventory/stock/movements?tenantId=${encodeURIComponent(tenantId)}`);
+    },
+
+    async getValuation(): Promise<any> {
+      return request<any>('/api/v1/inventory/reports/valuation');
     }
   },
 
@@ -311,6 +482,7 @@ export const apiClient = {
     async checkout(
       tenantId: string,
       payload: {
+        clientUuid?: string;
         cashierId?: string;
         cashierName?: string;
         customerId?: string;
@@ -324,8 +496,8 @@ export const apiClient = {
         changeDue?: number;
         notes?: string;
       }
-    ): Promise<{ order: PosOrder; invoice: Invoice }> {
-      return request<{ order: PosOrder; invoice: Invoice }>('/api/v1/pos/checkout', {
+    ): Promise<{ order: PosOrder; invoice: Invoice; idempotentReplay?: boolean }> {
+      return request<{ order: PosOrder; invoice: Invoice; idempotentReplay?: boolean }>('/api/v1/pos/checkout', {
         method: 'POST',
         body: JSON.stringify({ tenantId, ...payload })
       });

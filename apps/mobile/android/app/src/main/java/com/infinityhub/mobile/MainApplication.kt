@@ -21,6 +21,7 @@ class MainApplication : Application(), ReactApplication {
           if (packages.none { it is RNCameraKitPackage }) {
             packages.add(RNCameraKitPackage())
           }
+          packages.add(InfinityHubNativePackage())
           return packages
         }
 
