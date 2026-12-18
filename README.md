@@ -164,19 +164,25 @@ For local Vite dev outside Docker, configure `apps/web/.env` so `apps/web` targe
 echo "VITE_API_URL=http://localhost:4000/api/v1" > apps/web/.env
 ```
 
+1. **Start PostgreSQL** (local PostgreSQL 16/18 or Docker):
 ```bash
-# 1. Start PostgreSQL (local PostgreSQL 16/18 or Docker)
 docker compose up -d postgres
+```
 
-# 2. Start Java 21 Spring Boot Backend (port 4000)
+2. **Start Java 21 Spring Boot Backend** (port `4000`):
+```bash
 npm run dev:api
 # Verify: curl http://localhost:4000/api/v1/health
+```
 
-# 3. Install JS workspace dependencies & run Web App (port 3000; reads apps/web/.env)
+3. **Install JS workspace dependencies & run Web App** (port `3000`; reads `apps/web/.env`):
+```bash
 npm install
 npm run dev:web
+```
 
-# 4. Physical Android USB testing (e.g. CPH2603)
+4. **Physical Android USB testing** (e.g. `CPH2603`):
+```bash
 adb reverse tcp:4000 tcp:4000
 adb reverse tcp:8081 tcp:8081
 npm run android --workspace=@infinityhub/mobile
