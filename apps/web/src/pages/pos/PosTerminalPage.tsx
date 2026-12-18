@@ -83,7 +83,9 @@ export const PosTerminalPage: React.FC = () => {
       setCategories(data.categories || []);
       setCurrentShift(data.currentShift);
       setCustomers(data.customers || []);
-      setTaxConfig(data.taxConfig);
+      if (data.taxConfig) {
+        setTaxConfig(data.taxConfig);
+      }
     } catch (err) {
       console.error('Failed to load POS init data:', err);
     } finally {
@@ -101,6 +103,11 @@ export const PosTerminalPage: React.FC = () => {
         posService.getInitData(tenant?.id || '').then(d => {
           setProducts(d.products || []);
           setCurrentShift(d.currentShift);
+          if (d.taxConfig) {
+            setTaxConfig(d.taxConfig);
+          }
+        }).catch(err => {
+          console.error('Failed to refresh POS init data on sync:', err);
         });
       }
     };

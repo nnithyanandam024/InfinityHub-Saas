@@ -53,6 +53,10 @@ export const ProductsPage: React.FC = () => {
   const [selectedBrand, setSelectedBrand] = useState(searchParams.get('brand') || 'ALL');
   const [stockFilter, setStockFilter] = useState<'ALL' | 'NORMAL' | 'LOW' | 'OUT'>('ALL');
 
+  useEffect(() => {
+    setSelectedBrand(searchParams.get('brand') || 'ALL');
+  }, [searchParams]);
+
   // View mode: 'list' (table) vs 'grid' (cards)
   const [viewMode, setViewMode] = useState<'list' | 'grid'>(() => {
     try {

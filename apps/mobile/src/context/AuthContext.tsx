@@ -123,7 +123,7 @@ export const DEMO_PERSONAS: DemoPersona[] = [
 interface AuthContextType {
   user: AuthUser | null;
   isAuthenticated: boolean;
-  login: (email: string, pass: string) => boolean;
+  login: (email: string, pass: string) => Promise<{ ok: boolean; error?: string }>;
   loginAsPersona: (personaKey: string) => void;
   logout: () => void;
   updateUserTenant: (tenantId: string, tenantName: string) => void;
@@ -135,10 +135,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Start with unauthenticated user so login screen and 1-tap sample store accounts are displayed
   const [user, setUser] = useState<AuthUser | null>(null);
 
-  const login = (email: string, pass: string): boolean => {
+  const login = async (email: string, pass: string): Promise<{ ok: boolean; error?: string }> => {
     const emailNorm = email.trim().toLowerCase();
-    // Fire background JWT handshake against Spring Boot API if reachable
-    apiClient.auth.login(emailNorm, pass || 'password123').then((res) => {
+
+    try {
+      const res = await apiClient.auth.login(emailNorm, pass || 'password123');
       if (res?.user) {
         setUser({
           id: res.user.id,
@@ -148,57 +149,67 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           tenantId: res.user.tenantId || 'tenant-abc-supermarket',
           tenantName: res.user.tenantName || 'InfinityHub Store'
         });
+        return { ok: true };
       }
-    }).catch(() => {
-      // Offline mode continues using cached/persona session
-    });
+      return { ok: false, error: 'Authentication response missing user details' };
+    } catch (err: any) {
+      const msg = String(err?.message || '');
+      const isNetworkError =
+        err instanceof TypeError ||
+        /network|failed to fetch|timeout|econnrefused|abort/i.test(msg);
 
-    const persona = DEMO_PERSONAS.find(p => {
-      const pEmail = p.email.toLowerCase();
-      if (pEmail === emailNorm) return true;
-      if (emailNorm === 'owner@abcsupermarket.com' && p.key === 'abc-supermarket-owner') return true;
-      if (emailNorm === 'city@retail.com' && p.key === 'city-retail-owner') return true;
-      if (emailNorm === 'contact@xyzbistro.com' && p.key === 'xyz-restaurant-owner') return true;
-      return false;
-    });
+      if (!isNetworkError) {
+        return { ok: false, error: msg || 'Invalid store credentials' };
+      }
 
-    if (persona) {
-      setUser({
-        id: persona.key,
-        name: persona.name,
-        email: persona.email,
-        role: persona.role,
-        tenantId: persona.tenantId,
-        tenantName: persona.tenantName
+      // Offline / server-unreachable fallback to seeded demo personas
+      const persona = DEMO_PERSONAS.find(p => {
+        const pEmail = p.email.toLowerCase();
+        if (pEmail === emailNorm) return true;
+        if (emailNorm === 'owner@abcsupermarket.com' && p.key === 'abc-supermarket-owner') return true;
+        if (emailNorm === 'city@retail.com' && p.key === 'city-retail-owner') return true;
+        if (emailNorm === 'contact@xyzbistro.com' && p.key === 'xyz-restaurant-owner') return true;
+        return false;
       });
-      return true;
-    }
 
-    if (emailNorm.includes('restaurant') || emailNorm.includes('bistro')) {
-      setUser({
-        id: 'usr-custom-restaurant',
-        name: 'Restaurant Operator',
-        email,
-        role: 'TENANT_OWNER',
-        tenantId: 'tenant-xyz-restaurant',
-        tenantName: 'XYZ Gourmet Bistro'
-      });
-      return true;
-    }
+      if (persona) {
+        setUser({
+          id: persona.key,
+          name: persona.name,
+          email: persona.email,
+          role: persona.role,
+          tenantId: persona.tenantId,
+          tenantName: persona.tenantName
+        });
+        return { ok: true };
+      }
 
-    if (emailNorm.includes('pos') || emailNorm.includes('retail')) {
-      setUser({
-        id: 'usr-custom-pos',
-        name: 'POS Operator',
-        email,
-        role: 'TENANT_OWNER',
-        tenantId: 'tenant-city-retail',
-        tenantName: 'City Retail Hardware'
-      });
-      return true;
-    }
+      if (emailNorm.includes('restaurant') || emailNorm.includes('bistro')) {
+        setUser({
+          id: 'usr-custom-restaurant',
+          name: 'Restaurant Operator',
+          email,
+          role: 'TENANT_OWNER',
+          tenantId: 'tenant-xyz-restaurant',
+          tenantName: 'XYZ Gourmet Bistro'
+        });
+        return { ok: true };
+      }
 
-    return false;
+      if (emailNorm.includes('pos') || emailNorm.includes('retail')) {
+        setUser({
+          id: 'usr-custom-pos',
+          name: 'POS Operator',
+          email,
+          role: 'TENANT_OWNER',
+          tenantId: 'tenant-city-retail',
+          tenantName: 'City Retail Hardware'
+        });
+        return { ok: true };
+      }
+
+      return { ok: false, error: 'Server unreachable and credentials do not match an offline demo account' };
+    }
   };
 
   const loginAsPersona = (personaKey: string) => {

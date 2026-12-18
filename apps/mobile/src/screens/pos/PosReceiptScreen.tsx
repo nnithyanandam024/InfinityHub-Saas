@@ -256,7 +256,7 @@ export const PosReceiptScreen: React.FC<{ route: any; navigation: any }> = ({
           <Button
             label="Done"
             variant="outline"
-            onPress={() => navigation.navigate('PosTerminal')}
+            onPress={() => navigation.navigate('PosSuite', { screen: 'PosRegisterTab' })}
             style={{ width: 100 }}
           />
         </View>

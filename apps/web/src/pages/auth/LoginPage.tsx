@@ -46,14 +46,15 @@ export const LoginPage: React.FC = () => {
     }
   }, [location.state]);
 
-  const resolveWorkspaceRoute = async (userEmail: string, userRole?: Role) => {
-    if (userRole === 'SUPER_ADMIN' || userEmail === 'admin@infinityhub.io') {
-      navigate('/admin/dashboard');
-      return;
-    }
-
+  const resolveWorkspaceRoute = async (_userEmail: string, userRole?: Role) => {
     try {
       const currentUser = await authService.getCurrentUser();
+      const effectiveRole = userRole || currentUser?.role;
+      if (effectiveRole === 'SUPER_ADMIN') {
+        navigate('/admin/dashboard');
+        return;
+      }
+
       const targetTenantId = currentUser?.tenantId;
       const userTenant = targetTenantId
         ? await tenantService.getTenantById(targetTenantId)
@@ -71,6 +72,10 @@ export const LoginPage: React.FC = () => {
         navigate('/dashboard');
       }
     } catch {
+      if (userRole === 'SUPER_ADMIN') {
+        navigate('/admin/dashboard');
+        return;
+      }
       navigate('/dashboard');
     }
   };
@@ -80,8 +85,9 @@ export const LoginPage: React.FC = () => {
     setIsLoading(true);
     try {
       await login(email, password);
+      const currentUser = await authService.getCurrentUser();
       showToast('Welcome back to InfinityHub!', 'success');
-      await resolveWorkspaceRoute(email);
+      await resolveWorkspaceRoute(email, currentUser?.role);
     } catch (err: any) {
       showToast(err.message || 'Login failed', 'error');
     } finally {

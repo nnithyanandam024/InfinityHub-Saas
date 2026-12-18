@@ -28,7 +28,7 @@ export const LoginScreen: React.FC<{ navigation: any }> = () => {
   const [authMessage, setAuthMessage] = useState('Verifying store credentials...');
   const [selectedSuite, setSelectedSuite] = useState<SuiteFilter>('all');
 
-  const handleLogin = () => {
+  const handleLogin = async () => {
     if (!email.trim()) {
       setError('Please enter your work email');
       return;
@@ -37,13 +37,11 @@ export const LoginScreen: React.FC<{ navigation: any }> = () => {
     setIsAuthenticating(true);
     setAuthMessage('Authenticating store account...');
 
-    setTimeout(() => {
-      const success = login(email, password);
-      if (!success) {
-        setIsAuthenticating(false);
-        setError('Invalid store credentials or account not found');
-      }
-    }, 450);
+    const result = await login(email, password);
+    if (!result.ok) {
+      setIsAuthenticating(false);
+      setError(result.error || 'Invalid store credentials or account not found');
+    }
   };
 
   const handleQuickLogin = (p: DemoPersona) => {

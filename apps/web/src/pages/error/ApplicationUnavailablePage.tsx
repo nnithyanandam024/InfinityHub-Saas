@@ -1,7 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTenant } from '../../context/TenantContext';
-import { PLATFORM_APPLICATIONS } from '@infinityhub/constants';
+import { APPLICATION_BUNDLES, PLATFORM_APPLICATIONS } from '@infinityhub/constants';
 import { Button } from '../../components/ui/Button';
 import { AlertCircle, ArrowLeft, Store, Shield } from 'lucide-react';
 
@@ -21,7 +21,19 @@ export const ApplicationUnavailablePage: React.FC<ApplicationUnavailablePageProp
   };
 
   const handleReturn = () => {
-    navigate('/dashboard');
+    const bundle = tenant?.applicationId
+      ? APPLICATION_BUNDLES[tenant.applicationId] || [tenant.applicationId]
+      : [];
+    const primaryApp = bundle[0];
+    if (primaryApp === 'restaurant' && bundle.includes('restaurant')) {
+      navigate('/restaurant/tables');
+    } else if (bundle.includes('pos')) {
+      navigate('/pos/terminal');
+    } else if (bundle.includes('inventory')) {
+      navigate('/dashboard');
+    } else {
+      navigate('/login');
+    }
   };
 
   return (

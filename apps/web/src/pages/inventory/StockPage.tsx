@@ -26,6 +26,11 @@ export const StockPage: React.FC = () => {
   const initialFilter = (searchParams.get('filter') as 'all' | 'normal' | 'low' | 'out') || 'all';
   const [activeTab, setActiveTab] = useState<'all' | 'normal' | 'low' | 'out'>(initialFilter);
 
+  useEffect(() => {
+    const paramFilter = (searchParams.get('filter') as 'all' | 'normal' | 'low' | 'out') || 'all';
+    setActiveTab(paramFilter);
+  }, [searchParams]);
+
   const loadStock = async () => {
     if (!tenant) return;
     setIsLoading(true);

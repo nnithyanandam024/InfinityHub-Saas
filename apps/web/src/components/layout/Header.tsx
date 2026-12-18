@@ -19,7 +19,7 @@ interface HeaderProps {
 }
 
 export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, title }) => {
-  const { user, role, logout } = useAuth();
+  const { user, role, hasPermission, logout } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
 
@@ -114,23 +114,27 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, title }) => {
 
               {/* Account Navigation Links */}
               <div className="py-1 text-xs">
-                <Link
-                  to="/settings/business"
-                  onClick={() => setProfileOpen(false)}
-                  className="flex items-center gap-2.5 px-4 py-2 text-slate-700 hover:bg-slate-50 transition-colors"
-                >
-                  <Settings className="w-4 h-4 text-slate-400" />
-                  <span>Store Profile & Settings</span>
-                </Link>
+                {hasPermission('settings.business.view') && (
+                  <Link
+                    to="/settings/business"
+                    onClick={() => setProfileOpen(false)}
+                    className="flex items-center gap-2.5 px-4 py-2 text-slate-700 hover:bg-slate-50 transition-colors"
+                  >
+                    <Settings className="w-4 h-4 text-slate-400" />
+                    <span>Store Profile & Settings</span>
+                  </Link>
+                )}
 
-                <Link
-                  to="/settings/users"
-                  onClick={() => setProfileOpen(false)}
-                  className="flex items-center gap-2.5 px-4 py-2 text-slate-700 hover:bg-slate-50 transition-colors"
-                >
-                  <Users className="w-4 h-4 text-slate-400" />
-                  <span>Team & Roles</span>
-                </Link>
+                {hasPermission('settings.users.view') && (
+                  <Link
+                    to="/settings/users"
+                    onClick={() => setProfileOpen(false)}
+                    className="flex items-center gap-2.5 px-4 py-2 text-slate-700 hover:bg-slate-50 transition-colors"
+                  >
+                    <Users className="w-4 h-4 text-slate-400" />
+                    <span>Team & Roles</span>
+                  </Link>
+                )}
 
                 <button
                   type="button"

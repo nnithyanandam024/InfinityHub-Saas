@@ -55,10 +55,10 @@ export const AppCatalogScreen: React.FC<{ navigation: any }> = ({ navigation }) 
   const handleLaunch = (id: string) => {
     if (id === 'pos') {
       switchApp('pos');
-      navigation.navigate('PosPreview');
+      navigation.navigate('PosSuite', { screen: 'PosRegisterTab' });
     } else if (id === 'inventory') {
       switchApp('inventory');
-      navigation.navigate('Dashboard');
+      navigation.navigate('InventorySuite', { screen: 'DashboardTab' });
     }
   };
 

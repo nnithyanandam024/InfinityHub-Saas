@@ -3,12 +3,27 @@ import { useTenant } from '../../context/TenantContext';
 import { useAuth } from '../../context/AuthContext';
 import { Button } from '../ui/Button';
 import { AlertTriangle, Clock, ShieldAlert, LogOut, ArrowRight, RefreshCw } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { LoadingScreen } from '../ui/LoadingScreen';
 
 export const AccountStatusGuard: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { tenant, accountStatus } = useTenant();
-  const { logout, isPlatformScope } = useAuth();
+  const { user, isLoading: authLoading, logout, isPlatformScope } = useAuth();
   const navigate = useNavigate();
+
+  if (authLoading) {
+    return (
+      <LoadingScreen
+        scope="tenant"
+        message="Verifying Workspace Session..."
+        subMessage="Checking authentication state and tenant permissions"
+      />
+    );
+  }
+
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
 
   // Super Admin is platform scope and not subject to tenant account status
   if (isPlatformScope) {

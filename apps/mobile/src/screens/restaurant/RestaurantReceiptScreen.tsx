@@ -189,7 +189,7 @@ export const RestaurantReceiptScreen: React.FC<{ route: any; navigation: any }> 
           <Button
             label="Done / Tables"
             variant="primary"
-            onPress={() => navigation.navigate('RestaurantTablesTab')}
+            onPress={() => navigation.navigate('RestaurantSuite', { screen: 'RestaurantTablesTab' })}
             style={{ flex: 1 }}
           />
         </View>

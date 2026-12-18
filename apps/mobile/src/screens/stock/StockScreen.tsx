@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -19,6 +19,12 @@ import { Product } from '@infinityhub/types';
 export const StockScreen: React.FC<{ navigation: any; route: any }> = ({ navigation, route }) => {
   const { products, tenant } = useTenant();
   const [filter, setFilter] = useState<'all' | 'normal' | 'low' | 'out'>(route.params?.filter || 'all');
+
+  useEffect(() => {
+    if (route.params?.filter) {
+      setFilter(route.params.filter);
+    }
+  }, [route.params?.filter]);
 
   const normalCount = products.filter(p => p.stockQuantity > p.minimumStock).length;
   const lowCount = products.filter(p => p.stockQuantity > 0 && p.stockQuantity <= p.minimumStock).length;
