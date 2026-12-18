@@ -1,0 +1,12 @@
+node_modules
+**/node_modules
+.git
+apps/api/target
+apps/web/dist
+apps/mobile/android/app/build
+apps/mobile/android/.gradle
+apps/mobile/ios/build
+apps/mobile/ios/Pods
+*.log
+.env
+**/.env
