@@ -139,24 +139,31 @@ erDiagram
 
 ## 5. Database & API Quickstart (Docker Compose & Local Dev)
 
-Copy the root environment template and configure `apps/web/.env`:
+Copy the root environment template first:
 
 ```bash
 cp .env.example .env
-echo "VITE_API_URL=http://localhost:4000/api/v1" > apps/web/.env
 ```
 
 ### Option A: One-Command Full Stack (`PostgreSQL + Spring Boot API + React Web`)
-> *Note: If a local PostgreSQL service already occupies port `5432`, set `POSTGRES_PORT=5433` in `.env` and stop any local server on port `4000` before launching Docker.*
+> *Notes:*
+> - *Inside Docker, [`.dockerignore`](.dockerignore) excludes `**/.env` so `apps/web` uses relative `/api/` paths proxied by Nginx (`apps/web/nginx.conf`) directly to `http://api:4000/api/` instead of baking local dev URLs into the image.*
+> - *If a local PostgreSQL service already occupies port `5432`, set `POSTGRES_PORT=5433` in `.env` and stop any local server on port `4000` before launching Docker.*
 
 ```bash
 docker compose up --build
 ```
 - **Web App:** `http://localhost:3000`
 - **Spring Boot API:** `http://localhost:4000` (`GET http://localhost:4000/api/v1/health`)
-- **Flyway Migrations:** `V1__init_schema.sql`, `V2__seed_demo_data.sql`, and `V3__extra_demo_personas.sql` execute automatically on boot (verified on PostgreSQL 18.1).
+- **Flyway Migrations:** `V1__init_schema.sql`, `V2__seed_demo_data.sql`, and `V3__extra_demo_personas.sql` execute automatically on boot (verified on PostgreSQL 16 Docker & PostgreSQL 18.1 local).
 
 ### Option B: Local Development
+For local Vite dev outside Docker, configure `apps/web/.env` so `apps/web` targets your local Spring Boot API:
+
+```bash
+echo "VITE_API_URL=http://localhost:4000/api/v1" > apps/web/.env
+```
+
 ```bash
 # 1. Start PostgreSQL (local PostgreSQL 16/18 or Docker)
 docker compose up -d postgres
@@ -165,7 +172,7 @@ docker compose up -d postgres
 npm run dev:api
 # Verify: curl http://localhost:4000/api/v1/health
 
-# 3. Install JS workspace dependencies & run Web App (port 3000)
+# 3. Install JS workspace dependencies & run Web App (port 3000; reads apps/web/.env)
 npm install
 npm run dev:web
 
@@ -192,16 +199,24 @@ npm run type-check --workspace=@infinityhub/mobile
 
 ---
 
-## 7. Key Web Workflows & Routes
+## 7. Key Web Workflows, Modules & API Status
 
-| Route | Purpose | Target Audience |
-|---|---|---|
-| `http://localhost:3000/platform` | Public SaaS Storefront showcasing all 5 products | Public / Prospective Clients |
-| `http://localhost:3000/login` | Split-screen login page with 1-click evaluation persona testing drawer | All Users |
-| `http://localhost:3000/inventory/products` | Dedicated standalone Inventory Management workspace | Inventory Customers (e.g. ABC Supermarket) |
-| `http://localhost:3000/admin/dashboard` | Super Admin Platform Overview with application breakdowns | Super Admin (Platform Scope) |
-| `http://localhost:3000/admin/tenants` | Multi-Tenant directory with application filters and quotas | Super Admin (Platform Scope) |
-| `http://localhost:3000/admin/modules` | Platform Applications Catalog with customer counts & provisioning triggers | Super Admin (Platform Scope) |
+| Route / Module | Purpose | Target Audience | Live API vs. Roadmap/Mock |
+|---|---|---|---|
+| `/platform`, `/apps`, `/apps/:appId`, `/download-apk` | Public SaaS Storefront, app catalog & APK download | Public / Prospective Clients | Static / Mock Catalog |
+| `/provision` | New tenant workspace provisioning wizard | Public / Platform Onboarding | Live API (`POST /api/v1/admin/tenants` via `tenantService`, fallback mock) |
+| `/login` | Split-screen login with 1-click evaluation persona drawer | All Users | Live API (`POST /api/v1/auth/login`, fallback mock on offline demo) |
+| `/dashboard`, `/inventory/products/*`, `/inventory/stock`, `/inventory/reports` | Core Inventory workspace (Catalog CRUD, stock ledger, valuation) | Inventory Customers | Live API (`/api/v1/inventory/*`) |
+| `/inventory/categories`, `/inventory/suppliers`, `/inventory/purchases/*` | Categories, Suppliers, Purchase orders | Inventory Customers | Live API for list/create (update/delete fall back to `mockStore`) |
+| `/inventory/brands`, `/bundles`, `/warehouses`, `/transfers`, `/batches`, `/serials`, `/stocktake`, `/reorder`, `/import`, `/forecasting` | Extended Inventory modules | Inventory Customers | Mock (`mockStore` — backend endpoints not yet implemented) |
+| `/settings/users` | Tenant team role assignment & member creation | Tenant Owner / Manager | Live API for list/create/update (`/api/v1/team`); delete uses `mockStore` |
+| `/settings/business` | Store currency, tax & app branding settings | Tenant Owner | Mock (`mockStore`) |
+| `/pos/terminal`, `/pos/invoices`, `/pos/shifts` | POS checkout, invoice listing/voids, register shift open/close | Retail POS Customers | Live API (`/api/v1/pos/*`; drawer movements & returns not yet implemented) |
+| `/pos/customers` | POS Khata / customer credit ledger | Retail POS Customers | Live API client (`posService`), endpoints `/api/v1/pos/customers*` not yet implemented |
+| `/restaurant/tables`, `/menu`, `/kds`, `/recipes`, `/audit`, `/floor-settings` | Restaurant dine-in floor, KDS, menu & recipes | Restaurant Customers | Mock / Roadmap (`mockStore` — backend endpoints not yet implemented) |
+| `/admin/dashboard`, `/admin/tenants`, `/admin/tenants/:id`, `/admin/modules`, `/admin/users` | Super Admin tenant directory, provisioning & status controls | Super Admin (`platform`) | Live API (`/api/v1/admin/*`; module toggles/branding fall back to `mockStore`) |
+| `/admin/plans`, `/admin/audit-logs` | Platform subscription plans & audit log console | Super Admin (`platform`) | Mock / Roadmap (`MOCK_PLANS` / static UI) |
+| Employee Management & Appointment Management | Workforce HR/payroll & booking calendars | Future SaaS Suites | Roadmap (Catalog only; not yet implemented) |
 
 ---
 
@@ -216,15 +231,18 @@ npm run android --workspace=@infinityhub/mobile
 
 ---
 
-## 9. Seeded Demo Accounts (Flyway `V2__seed_demo_data.sql`)
+## 9. Seeded Demo Accounts (Flyway `V2__seed_demo_data.sql` & `V3__extra_demo_personas.sql`)
 
 All seeded accounts use password: **`password123`**
 
-| Role | Email | Tenant | Scope | Access Summary |
-|---|---|---|---|---|
-| **Super Admin** | `admin@infinityhub.io` | *None* | `platform` | Tenant management, plan limits, module toggles. Blocked from customer business data (`403`). |
-| **Tenant Owner** | `rajesh@abcsupermarket.in` | `ABC Supermarket` | `tenant` | Full catalog CRUD, purchases, stock adjustments, valuation reports, POS, and team roles. |
-| **Store Manager** | `kavitha@abcsupermarket.in` | `ABC Supermarket` | `tenant` | Product CRUD, purchase inflows, stock adjustments, POS checkout & voids. |
-| **Store Staff** | `manoj@abcsupermarket.in` | `ABC Supermarket` | `tenant` | Product/stock lookup and POS billing. Blocked from stock adjustments, valuation, and team management (`403`). |
-| **Tenant Owner** | `arvind@cityretailtools.com` | `City Retail Hardware` | `tenant` | Isolated hardware store workspace (`tenant-city-retail`). |
-| **Tenant Owner** | `rahul@xyzbistro.com` | `XYZ Gourmet Bistro` | `tenant` | Isolated restaurant workspace (`tenant-xyz-restaurant`). |
+| Role | Email | Tenant | Scope | Migration | Access Summary |
+|---|---|---|---|---|---|
+| **Super Admin** | `admin@infinityhub.io` | *None* | `platform` | `V2` | Tenant management, plan limits, module toggles. Blocked from customer business data (`403`). |
+| **Tenant Owner** | `rajesh@abcsupermarket.in` | `ABC Supermarket` | `tenant` | `V2` | Full catalog CRUD, purchases, stock adjustments, valuation reports, POS, and team roles. |
+| **Store Manager** | `kavitha@abcsupermarket.in` | `ABC Supermarket` | `tenant` | `V2` | Product CRUD, purchase inflows, stock adjustments, POS checkout & voids. |
+| **Store Staff** | `manoj@abcsupermarket.in` | `ABC Supermarket` | `tenant` | `V2` | Product/stock lookup and POS billing. Blocked from stock adjustments, valuation, and team management (`403`). |
+| **Tenant Owner** | `arvind@cityretailtools.com` | `City Retail Hardware` | `tenant` | `V2` | Isolated hardware store workspace (`tenant-city-retail`). |
+| **Cashier (Staff)** | `cashier@cityretailtools.com` | `City Retail Hardware` | `tenant` | `V3` | POS cashier staff for `tenant-city-retail` (`Dinesh Kumar`). |
+| **Tenant Owner** | `rahul@xyzbistro.com` | `XYZ Gourmet Bistro` | `tenant` | `V2` | Isolated restaurant workspace (`tenant-xyz-restaurant`). |
+| **Captain (Staff)** | `suresh.captain@xyzbistro.com` | `XYZ Gourmet Bistro` | `tenant` | `V3` | Floor captain staff for `tenant-xyz-restaurant` (`Captain Suresh`). |
+| **Tenant Owner (Suspended)** | `owner@suspendedmart.in` | `Metro Daily Mart` | `tenant` | `V3` | Suspended tenant account (`tenant-suspended-mart`); returns `423 Locked` on tenant endpoints. |

@@ -10,6 +10,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -44,12 +45,12 @@ public class PosController {
     @GetMapping("/init")
     @Transactional(readOnly = true)
     public Map<String, Object> initPos() {
-        return Map.of(
-                "products", inventoryService.listProducts(),
-                "categories", categoryRepository.findAll(),
-                "currentShift", shiftRepository.findFirstByStatusOrderByStartTimeDesc("open").orElse(null),
-                "recentInvoices", invoiceRepository.findAllByOrderByIssuedAtDesc()
-        );
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("products", inventoryService.listProducts());
+        response.put("categories", categoryRepository.findAll());
+        response.put("currentShift", shiftRepository.findFirstByStatusOrderByStartTimeDesc("open").orElse(null));
+        response.put("recentInvoices", invoiceRepository.findAllByOrderByIssuedAtDesc());
+        return response;
     }
 
     @PostMapping("/checkout")
