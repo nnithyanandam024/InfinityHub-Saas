@@ -6,6 +6,7 @@ import {
   ScrollView,
   SafeAreaView,
   StatusBar,
+  TouchableOpacity,
   Alert
 } from 'react-native';
 import { theme } from '../../theme';
@@ -15,9 +16,16 @@ import { AppHeader } from '../../components/layout/AppHeader';
 import { useAuth } from '../../context/AuthContext';
 import { useTenant } from '../../context/TenantContext';
 import { usePos } from '../../context/PosContext';
+import { Role } from '@infinityhub/types';
+
+const POS_EVAL_ROLES: { role: Role; label: string }[] = [
+  { role: 'TENANT_OWNER', label: 'Store Owner' },
+  { role: 'MANAGER', label: 'Shift Manager' },
+  { role: 'STAFF', label: 'Counter Cashier' }
+];
 
 export const PosAccountScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const { user, logout } = useAuth();
+  const { user, logout, switchRoleInCurrentTenant } = useAuth();
   const { tenant } = useTenant();
   const { taxConfig, currentShift } = usePos();
 
@@ -92,6 +100,26 @@ export const PosAccountScreen: React.FC<{ navigation: any }> = ({ navigation }) 
                 {taxConfig.address}
               </Text>
             </View>
+          </View>
+        </View>
+
+        {/* Switch Role within Current POS Store for Testing / Demo */}
+        <View style={styles.sectionCard}>
+          <Text style={styles.sectionTitle}>Evaluation Roles</Text>
+          <Text style={styles.sectionDesc}>Switch role inside {tenant.name} to test terminal permissions:</Text>
+          <View style={styles.personaRow}>
+            {POS_EVAL_ROLES.map(item => (
+              <TouchableOpacity
+                key={item.role}
+                style={[styles.personaChip, user?.role === item.role && styles.personaChipActive]}
+                onPress={() => switchRoleInCurrentTenant(item.role)}
+                activeOpacity={0.75}
+              >
+                <Text style={[styles.personaChipText, user?.role === item.role && styles.personaChipTextActive]}>
+                  {item.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
           </View>
         </View>
 
@@ -183,5 +211,31 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     color: theme.colors.navy
+  },
+  personaRow: {
+    flexDirection: 'row',
+    gap: 8
+  },
+  personaChip: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    borderRadius: 10,
+    paddingVertical: 9,
+    alignItems: 'center'
+  },
+  personaChipActive: {
+    borderColor: theme.colors.primary,
+    backgroundColor: '#EFF6FF'
+  },
+  personaChipText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: theme.colors.muted
+  },
+  personaChipTextActive: {
+    color: theme.colors.primary,
+    fontWeight: '700'
   }
 });

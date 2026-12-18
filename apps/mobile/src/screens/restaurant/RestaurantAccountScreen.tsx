@@ -15,11 +15,18 @@ import { Badge } from '../../components/common/Badge';
 import { Button } from '../../components/common/Button';
 import { useRestaurant } from '../../context/RestaurantContext';
 import { useTenant } from '../../context/TenantContext';
-import { useAuth, DEMO_PERSONAS } from '../../context/AuthContext';
+import { useAuth } from '../../context/AuthContext';
+import { Role } from '@infinityhub/types';
+
+const RESTAURANT_EVAL_ROLES: { role: Role; label: string }[] = [
+  { role: 'TENANT_OWNER', label: 'Chef / Owner' },
+  { role: 'MANAGER', label: 'Floor Manager' },
+  { role: 'STAFF', label: 'Floor Captain' }
+];
 
 export const RestaurantAccountScreen: React.FC<{ navigation: any }> = () => {
   const { tenant } = useTenant();
-  const { user, logout, loginAsPersona } = useAuth();
+  const { user, logout, switchRoleInCurrentTenant } = useAuth();
   const {
     sections,
     tables,
@@ -233,19 +240,19 @@ export const RestaurantAccountScreen: React.FC<{ navigation: any }> = () => {
           </View>
         </View>
 
-        {/* Switch Persona for Testing / Demo */}
+        {/* Switch Role within Current Outlet for Testing / Demo */}
         <Text style={[styles.sectionHeading, { marginTop: 18 }]}>Evaluation Roles</Text>
-        <Text style={styles.sectionSub}>Select a role to test role-based permissions:</Text>
+        <Text style={styles.sectionSub}>Switch role inside {tenant.name} to test permissions:</Text>
         <View style={styles.personaRow}>
-          {DEMO_PERSONAS.slice(0, 3).map(p => (
+          {RESTAURANT_EVAL_ROLES.map(item => (
             <TouchableOpacity
-              key={p.key}
-              style={[styles.personaChip, user?.id === p.key && styles.personaChipActive]}
-              onPress={() => loginAsPersona(p.key)}
+              key={item.role}
+              style={[styles.personaChip, user?.role === item.role && styles.personaChipActive]}
+              onPress={() => switchRoleInCurrentTenant(item.role)}
               activeOpacity={0.75}
             >
-              <Text style={[styles.personaChipText, user?.id === p.key && styles.personaChipTextActive]}>
-                {p.roleLabel}
+              <Text style={[styles.personaChipText, user?.role === item.role && styles.personaChipTextActive]}>
+                {item.label}
               </Text>
             </TouchableOpacity>
           ))}

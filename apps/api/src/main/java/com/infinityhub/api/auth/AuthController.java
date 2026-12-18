@@ -117,9 +117,21 @@ public class AuthController {
         UserEntity user = userRepository.findById(rotated.userId())
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "User not found"));
 
-        String tenantName = user.getTenantId() != null
-                ? tenantRepository.findById(user.getTenantId()).map(TenantEntity::getName).orElse(null)
-                : null;
+        if (!"active".equalsIgnoreCase(user.getStatus())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "User account is " + user.getStatus());
+        }
+
+        String tenantName = null;
+        if (user.getTenantId() != null) {
+            TenantEntity tenant = tenantRepository.findById(user.getTenantId())
+                    .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Tenant not found"));
+            if ("suspended".equalsIgnoreCase(tenant.getStatus())
+                    || "canceled".equalsIgnoreCase(tenant.getStatus())) {
+                throw new ApiException(HttpStatus.LOCKED,
+                        "Account is " + tenant.getStatus() + ". Please contact platform support.");
+            }
+            tenantName = tenant.getName();
+        }
 
         String newAccess = jwtService.generateAccessToken(user);
         return new AuthResponse(

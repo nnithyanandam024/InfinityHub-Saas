@@ -1,8 +1,10 @@
 import React from 'react';
+import { SafeAreaView, View, Text, StyleSheet } from 'react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { theme } from '../theme';
 import { Icon } from '../components/common/Icon';
+import { Button } from '../components/common/Button';
 import { useAuth } from '../context/AuthContext';
 import { useApp } from '../context/AppContext';
 import { PosNavigator } from './PosNavigator';
@@ -108,7 +110,7 @@ function HomeTabs() {
 }
 
 export function RootNavigator() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user, logout } = useAuth();
   const { activeAppId } = useApp();
 
   if (!isAuthenticated) {
@@ -116,6 +118,23 @@ export function RootNavigator() {
       <AuthStack.Navigator screenOptions={{ headerShown: false }}>
         <AuthStack.Screen name="Login" component={LoginScreen} />
       </AuthStack.Navigator>
+    );
+  }
+
+  if (user?.role === 'SUPER_ADMIN') {
+    return (
+      <SafeAreaView style={platformStyles.safeArea}>
+        <View style={platformStyles.card}>
+          <View style={platformStyles.iconWrap}>
+            <Icon name="shield" size={28} color={theme.colors.primary} />
+          </View>
+          <Text style={platformStyles.title}>Platform Admin Console</Text>
+          <Text style={platformStyles.subtitle}>
+            Platform Admin Console is available on the Web Portal. Mobile access is reserved for store operations.
+          </Text>
+          <Button label="Sign Out" variant="danger" onPress={logout} style={{ width: '100%' }} />
+        </View>
+      </SafeAreaView>
     );
   }
 
@@ -137,3 +156,43 @@ export function RootNavigator() {
     </RootStack.Navigator>
   );
 }
+
+const platformStyles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: '#F8FAFC',
+    justifyContent: 'center',
+    padding: 24
+  },
+  card: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    padding: 24,
+    alignItems: 'center'
+  },
+  iconWrap: {
+    width: 56,
+    height: 56,
+    borderRadius: 16,
+    backgroundColor: theme.colors.primaryTint,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 14
+  },
+  title: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: theme.colors.navy,
+    marginBottom: 8,
+    textAlign: 'center'
+  },
+  subtitle: {
+    fontSize: 13,
+    color: theme.colors.body,
+    textAlign: 'center',
+    lineHeight: 19,
+    marginBottom: 20
+  }
+});

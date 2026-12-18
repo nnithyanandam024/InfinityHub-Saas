@@ -334,18 +334,20 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
                 <span>Suppliers</span>
               </NavLink>
 
-              <NavLink
-                to="/inventory/purchases"
-                onClick={onClose}
-                className={() =>
-                  getNavLinkClass(
-                    location.pathname.startsWith('/inventory/purchases')
-                  )
-                }
-              >
-                <ShoppingCart className="w-4 h-4 shrink-0" />
-                <span>Purchase Invoices</span>
-              </NavLink>
+              {hasPermission('inventory.purchases.view') && (
+                <NavLink
+                  to="/inventory/purchases"
+                  onClick={onClose}
+                  className={() =>
+                    getNavLinkClass(
+                      location.pathname.startsWith('/inventory/purchases')
+                    )
+                  }
+                >
+                  <ShoppingCart className="w-4 h-4 shrink-0" />
+                  <span>Purchase Invoices</span>
+                </NavLink>
+              )}
             </nav>
           </div>
 
@@ -473,53 +475,61 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
                 </NavLink>
               )}
 
-              <NavLink
-                to="/inventory/reports"
-                onClick={onClose}
-                className={({ isActive }) => getNavLinkClass(isActive)}
-              >
-                <BarChart3 className="w-4 h-4 shrink-0" />
-                <span>Valuation & Reports</span>
-              </NavLink>
-            </nav>
-          </div>
-
-          {/* SECTION 7: STORE SETTINGS */}
-          <div>
-            <div className="px-3 mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              Store Settings
-            </div>
-            <nav className="space-y-1">
-              <NavLink
-                to="/settings/business"
-                onClick={onClose}
-                className={({ isActive }) => getNavLinkClass(isActive)}
-              >
-                <Building className="w-4 h-4 shrink-0" />
-                <span>Business Profile</span>
-              </NavLink>
-
-              <NavLink
-                to="/settings/users"
-                onClick={onClose}
-                className={({ isActive }) => getNavLinkClass(isActive)}
-              >
-                <UserCog className="w-4 h-4 shrink-0" />
-                <span>Cashiers & Roles</span>
-              </NavLink>
-
-              {isRestaurantApp && (
+              {hasPermission('inventory.reports.view') && (
                 <NavLink
-                  to="/restaurant/floor-settings"
+                  to="/inventory/reports"
                   onClick={onClose}
                   className={({ isActive }) => getNavLinkClass(isActive)}
                 >
-                  <SlidersHorizontal className="w-4 h-4 shrink-0 text-indigo-500" />
-                  <span>Floor & Tables Settings</span>
+                  <BarChart3 className="w-4 h-4 shrink-0" />
+                  <span>Valuation & Reports</span>
                 </NavLink>
               )}
             </nav>
           </div>
+
+          {/* SECTION 7: STORE SETTINGS */}
+          {(hasPermission('settings.business.view') || hasPermission('settings.users.view') || isRestaurantApp) && (
+            <div>
+              <div className="px-3 mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Store Settings
+              </div>
+              <nav className="space-y-1">
+                {hasPermission('settings.business.view') && (
+                  <NavLink
+                    to="/settings/business"
+                    onClick={onClose}
+                    className={({ isActive }) => getNavLinkClass(isActive)}
+                  >
+                    <Building className="w-4 h-4 shrink-0" />
+                    <span>Business Profile</span>
+                  </NavLink>
+                )}
+
+                {hasPermission('settings.users.view') && (
+                  <NavLink
+                    to="/settings/users"
+                    onClick={onClose}
+                    className={({ isActive }) => getNavLinkClass(isActive)}
+                  >
+                    <UserCog className="w-4 h-4 shrink-0" />
+                    <span>Cashiers & Roles</span>
+                  </NavLink>
+                )}
+
+                {isRestaurantApp && (
+                  <NavLink
+                    to="/restaurant/floor-settings"
+                    onClick={onClose}
+                    className={({ isActive }) => getNavLinkClass(isActive)}
+                  >
+                    <SlidersHorizontal className="w-4 h-4 shrink-0 text-indigo-500" />
+                    <span>Floor & Tables Settings</span>
+                  </NavLink>
+                )}
+              </nav>
+            </div>
+          )}
         </div>
       </aside>
 

@@ -134,7 +134,7 @@ export const ABC_SUPERMARKET_DATA: TenantData = {
       tenantId: 'tenant-abc-supermarket',
       scope: 'tenant',
       name: 'Kavitha Ramasamy',
-      email: 'kavitha.mgr@abcsupermarket.in',
+      email: 'kavitha@abcsupermarket.in',
       role: 'MANAGER',
       status: 'active',
       password: 'password123',
@@ -146,7 +146,7 @@ export const ABC_SUPERMARKET_DATA: TenantData = {
       tenantId: 'tenant-abc-supermarket',
       scope: 'tenant',
       name: 'Manoj Kumar',
-      email: 'manoj.staff@abcsupermarket.in',
+      email: 'manoj@abcsupermarket.in',
       role: 'STAFF',
       status: 'active',
       password: 'password123',
@@ -1968,7 +1968,7 @@ export const APEX_CORP_DATA: TenantData = {
 
 export const SUSPENDED_STORE_DATA: TenantData = {
   tenant: {
-    id: 'tenant-suspended-store',
+    id: 'tenant-suspended-mart',
     name: 'Metro Daily Mart',
     slug: 'metro-mart',
     planId: 'plan-starter',
@@ -2003,7 +2003,7 @@ export const SUSPENDED_STORE_DATA: TenantData = {
   users: [
     {
       id: 'usr-suspended-owner',
-      tenantId: 'tenant-suspended-store',
+      tenantId: 'tenant-suspended-mart',
       scope: 'tenant',
       name: 'Dev Anand',
       email: 'owner@suspendedmart.in',
@@ -2028,5 +2028,5 @@ export const INITIAL_TENANTS_MAP: Record<string, TenantData> = {
   'tenant-city-retail': CITY_RETAIL_DATA,
   'tenant-xyz-restaurant': XYZ_RESTAURANT_DATA,
   'tenant-apex-corp': APEX_CORP_DATA,
-  'tenant-suspended-store': SUSPENDED_STORE_DATA
+  'tenant-suspended-mart': SUSPENDED_STORE_DATA
 };

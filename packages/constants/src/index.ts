@@ -135,7 +135,8 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'pos.terminal.view',
     'pos.checkout',
     'pos.invoices.view',
-    'pos.shifts.view'
+    'pos.shifts.view',
+    'pos.shifts.manage'
   ]
 };
 

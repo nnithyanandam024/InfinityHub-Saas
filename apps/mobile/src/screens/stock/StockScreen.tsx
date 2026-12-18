@@ -14,10 +14,14 @@ import { Icon } from '../../components/common/Icon';
 import { Badge } from '../../components/common/Badge';
 import { AppHeader } from '../../components/layout/AppHeader';
 import { useTenant } from '../../context/TenantContext';
+import { useAuth } from '../../context/AuthContext';
+import { canAdjustStock } from '../../utils/permissions';
 import { Product } from '@infinityhub/types';
 
 export const StockScreen: React.FC<{ navigation: any; route: any }> = ({ navigation, route }) => {
   const { products, tenant } = useTenant();
+  const { user } = useAuth();
+  const canAdjust = canAdjustStock(user?.role);
   const [filter, setFilter] = useState<'all' | 'normal' | 'low' | 'out'>(route.params?.filter || 'all');
 
   useEffect(() => {
@@ -101,12 +105,14 @@ export const StockScreen: React.FC<{ navigation: any; route: any }> = ({ navigat
                 </View>
               </View>
 
-              <TouchableOpacity
-                style={styles.adjustBtn}
-                onPress={() => navigation.navigate('StockAdjustment', { product: item })}
-              >
-                <Text style={styles.adjustBtnText}>Adjust</Text>
-              </TouchableOpacity>
+              {canAdjust && (
+                <TouchableOpacity
+                  style={styles.adjustBtn}
+                  onPress={() => navigation.navigate('StockAdjustment', { product: item })}
+                >
+                  <Text style={styles.adjustBtnText}>Adjust</Text>
+                </TouchableOpacity>
+              )}
             </View>
           );
         }}

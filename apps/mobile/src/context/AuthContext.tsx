@@ -44,6 +44,36 @@ export const DEMO_PERSONAS: DemoPersona[] = [
     features: ['Multi-unit inventory', 'Purchase receipts', 'Barcode lookup', 'Stocktake audits']
   },
   {
+    key: 'abc-supermarket-manager',
+    name: 'Kavitha Nair',
+    email: 'kavitha@abcsupermarket.in',
+    role: 'MANAGER',
+    roleLabel: 'Store Manager',
+    tenantId: 'tenant-abc-supermarket',
+    tenantName: 'ABC Supermarket',
+    appId: 'inventory',
+    appLabel: 'Inventory Management',
+    icon: 'package',
+    accentColor: '#2563EB',
+    description: 'Catalog updates, inward purchases, stock adjustments & valuation',
+    features: ['Catalog CRUD', 'Stock adjustments', 'Purchase receipts']
+  },
+  {
+    key: 'abc-supermarket-staff',
+    name: 'Manoj Verma',
+    email: 'manoj@abcsupermarket.in',
+    role: 'STAFF',
+    roleLabel: 'Store Staff',
+    tenantId: 'tenant-abc-supermarket',
+    tenantName: 'ABC Supermarket',
+    appId: 'inventory',
+    appLabel: 'Inventory Management',
+    icon: 'package',
+    accentColor: '#2563EB',
+    description: 'Read-only catalog lookup and barcode stock check',
+    features: ['Product lookup', 'Stock visibility']
+  },
+  {
     key: 'city-retail-owner',
     name: 'Arvind Singhal',
     email: 'arvind@cityretailtools.com',
@@ -72,21 +102,6 @@ export const DEMO_PERSONAS: DemoPersona[] = [
     accentColor: '#EA580C',
     description: 'Floor tables, handheld Captain Pad, Kitchen Display System, and 86 menu control',
     features: ['Floor sections & tables', 'Captain Order Pad (KOT)', 'Kitchen bump bar (KDS)', 'Manager PIN voids']
-  },
-  {
-    key: 'kumar-owner',
-    name: 'Kumar Store Owner',
-    email: 'owner@kumarstores.in',
-    role: 'TENANT_OWNER',
-    roleLabel: 'Store Owner',
-    tenantId: 'tenant-kumar-stores',
-    tenantName: 'Kumar Stores',
-    appId: 'inventory',
-    appLabel: 'Inventory Management',
-    icon: 'package',
-    accentColor: '#2563EB',
-    description: 'General retail store management, catalog CRUD, and margins',
-    features: ['Stock adjustment', 'Valuation reports', 'Product pricing']
   },
   {
     key: 'city-retail-cashier',
@@ -125,6 +140,7 @@ interface AuthContextType {
   isAuthenticated: boolean;
   login: (email: string, pass: string) => Promise<{ ok: boolean; error?: string }>;
   loginAsPersona: (personaKey: string) => void;
+  switchRoleInCurrentTenant: (role: Role) => void;
   logout: () => void;
   updateUserTenant: (tenantId: string, tenantName: string) => void;
 }
@@ -225,6 +241,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
   };
 
+  const switchRoleInCurrentTenant = (role: Role) => {
+    if (!user) return;
+    const sameTenantPersona = DEMO_PERSONAS.find(
+      p => p.tenantId === user.tenantId && p.role === role
+    );
+    if (sameTenantPersona) {
+      apiClient.auth.login(sameTenantPersona.email, 'password123').catch(() => {});
+      setUser({
+        id: sameTenantPersona.key,
+        name: sameTenantPersona.name,
+        email: sameTenantPersona.email,
+        role: sameTenantPersona.role,
+        tenantId: sameTenantPersona.tenantId,
+        tenantName: sameTenantPersona.tenantName
+      });
+      return;
+    }
+    setUser({ ...user, role });
+  };
+
   const logout = () => {
     apiClient.auth.logout().catch(() => {});
     setUser(null);
@@ -243,6 +279,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isAuthenticated: !!user,
         login,
         loginAsPersona,
+        switchRoleInCurrentTenant,
         logout,
         updateUserTenant
       }}

@@ -21,10 +21,14 @@ import { Badge } from '../../components/common/Badge';
 import { Button } from '../../components/common/Button';
 import { AppHeader } from '../../components/layout/AppHeader';
 import { useTenant } from '../../context/TenantContext';
+import { useAuth } from '../../context/AuthContext';
+import { canAdjustStock } from '../../utils/permissions';
 import { Product } from '@infinityhub/types';
 
 export const BarcodeScannerScreen: React.FC<{ navigation: any; route?: any }> = ({ navigation, route }) => {
   const { products, formatPrice } = useTenant();
+  const { user } = useAuth();
+  const canAdjust = canAdjustStock(user?.role);
   const onScanCallback = route?.params?.onScan;
   const targetMode = route?.params?.target;
 
@@ -358,18 +362,20 @@ export const BarcodeScannerScreen: React.FC<{ navigation: any; route?: any }> = 
                 />
               ) : (
                 <>
-                  <Button
-                    label="Adjust Stock"
-                    onPress={() => navigation.navigate('StockAdjustment', { product: matchedProduct })}
-                    variant="primary"
-                    icon="stock"
-                    style={{ flex: 1 }}
-                  />
+                  {canAdjust && (
+                    <Button
+                      label="Adjust Stock"
+                      onPress={() => navigation.navigate('StockAdjustment', { product: matchedProduct })}
+                      variant="primary"
+                      icon="stock"
+                      style={{ flex: 1 }}
+                    />
+                  )}
                   <Button
                     label="Details"
                     onPress={() => navigation.navigate('ProductDetail', { product: matchedProduct })}
                     variant="outline"
-                    style={{ width: 90 }}
+                    style={canAdjust ? { width: 90 } : { flex: 1 }}
                   />
                 </>
               )}
