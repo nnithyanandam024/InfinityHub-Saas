@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import * as ReactNative from 'react-native';
 import {
   Product,
   Category,
@@ -597,6 +598,35 @@ export const PosProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     loadPosData();
     refreshPendingSyncCount();
   }, [loadPosData, refreshPendingSyncCount]);
+
+  // Automatic background reconnect flush for offline PENDING_SYNC bills
+  useEffect(() => {
+    if (pendingSyncCount <= 0) return;
+
+    const tryFlushWhenOnline = async () => {
+      try {
+        const res = await fetch(`${apiClient.getBaseUrl()}/api/v1/health`);
+        if (res.ok) {
+          await syncPendingBills();
+        }
+      } catch {
+        // Still offline; retry next interval or foreground event
+      }
+    };
+
+    const intervalId = setInterval(tryFlushWhenOnline, 8000);
+    const AppState = (ReactNative as any).AppState;
+    const sub = AppState?.addEventListener?.('change', (nextState: string) => {
+      if (nextState === 'active') {
+        tryFlushWhenOnline();
+      }
+    });
+
+    return () => {
+      clearInterval(intervalId);
+      sub?.remove?.();
+    };
+  }, [pendingSyncCount, syncPendingBills]);
 
   // Add Item to Cart
   const addToCart = useCallback((product: Product, quantity: number = 1) => {

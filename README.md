@@ -83,7 +83,8 @@ SaaSProject/
 │   │       │   └── security/    # OncePerRequestFilter, TenantContext, TenantFilterAspect
 │   │       ├── main/resources/db/migration/
 │   │       │   ├── V1__init_schema.sql
-│   │       │   └── V2__seed_demo_data.sql
+│   │       │   ├── V2__seed_demo_data.sql
+│   │       │   └── V3__extra_demo_personas.sql
 │   │       └── test/java/com/infinityhub/api/
 │   │           ├── inventory/ConcurrentStockDeductionTest.java
 │   │           └── security/RoleScopeSecurityTest.java, TenantIsolationIntegrationTest.java
@@ -136,33 +137,42 @@ erDiagram
 
 ---
 
-## 5. Quick Start (Docker Compose & Local Dev)
+## 5. Database & API Quickstart (Docker Compose & Local Dev)
 
-Copy the environment template before launching:
+Copy the root environment template and configure `apps/web/.env`:
 
 ```bash
 cp .env.example .env
+echo "VITE_API_URL=http://localhost:4000/api/v1" > apps/web/.env
 ```
 
 ### Option A: One-Command Full Stack (`PostgreSQL + Spring Boot API + React Web`)
+> *Note: If a local PostgreSQL service already occupies port `5432`, set `POSTGRES_PORT=5433` in `.env` and stop any local server on port `4000` before launching Docker.*
+
 ```bash
 docker compose up --build
 ```
 - **Web App:** `http://localhost:3000`
-- **Spring Boot API:** `http://localhost:4000` (Flyway automatically runs `V1__init_schema.sql` & `V2__seed_demo_data.sql`)
-- **PostgreSQL:** `localhost:5432`
+- **Spring Boot API:** `http://localhost:4000` (`GET http://localhost:4000/api/v1/health`)
+- **Flyway Migrations:** `V1__init_schema.sql`, `V2__seed_demo_data.sql`, and `V3__extra_demo_personas.sql` execute automatically on boot (verified on PostgreSQL 18.1).
 
 ### Option B: Local Development
 ```bash
-# 1. Start PostgreSQL (via Docker or local Postgres 16)
+# 1. Start PostgreSQL (local PostgreSQL 16/18 or Docker)
 docker compose up -d postgres
 
 # 2. Start Java 21 Spring Boot Backend (port 4000)
 npm run dev:api
+# Verify: curl http://localhost:4000/api/v1/health
 
 # 3. Install JS workspace dependencies & run Web App (port 3000)
 npm install
 npm run dev:web
+
+# 4. Physical Android USB testing (e.g. CPH2603)
+adb reverse tcp:4000 tcp:4000
+adb reverse tcp:8081 tcp:8081
+npm run android --workspace=@infinityhub/mobile
 ```
 
 ---

@@ -8,36 +8,47 @@ function isNetworkOfflineError(err: unknown): boolean {
   return msg.includes('failed to fetch') || msg.includes('networkerror');
 }
 
+function normalizeBackendTenant(t: any): Tenant {
+  let parsedModules: string[] = t.subscribedModules || t.activeModules || [];
+  if ((!parsedModules || parsedModules.length === 0) && typeof t.activeModulesJson === 'string') {
+    try { parsedModules = JSON.parse(t.activeModulesJson); } catch { parsedModules = []; }
+  }
+  let parsedSettings: any = t.settings;
+  if (!parsedSettings && typeof t.settingsJson === 'string') {
+    try { parsedSettings = JSON.parse(t.settingsJson); } catch { parsedSettings = undefined; }
+  }
+  return {
+    ...t,
+    activeModules: parsedModules,
+    settings: parsedSettings || {
+      currency: 'INR',
+      currencySymbol: '₹',
+      dateFormat: 'DD/MM/YYYY',
+      timeZone: 'Asia/Kolkata',
+      taxRate: 5,
+      enableBarcodeScanning: true,
+      lowStockThresholdDefault: 10
+    },
+    usage: {
+      productsCount: t.productsCount || 0,
+      maxProductsQuota: t.maxProductsQuota || 5000,
+      usersCount: t.usersCount || 1,
+      maxUsersQuota: t.maxUsersQuota || 10,
+      storageUsedMb: 24,
+      maxStorageQuotaMb: 1024,
+      lastActiveAt: t.createdAt || new Date().toISOString()
+    },
+    updatedAt: t.updatedAt || t.createdAt
+  };
+}
+
 export const tenantService = {
   async getTenants(): Promise<Tenant[]> {
     try {
       const list = await apiClient.admin.getTenants();
-      return list.map((t: any) => ({
-        ...t,
-        activeModules: t.subscribedModules || t.activeModules || [],
-        settings: t.settings || {
-          currency: 'INR',
-          currencySymbol: '₹',
-          dateFormat: 'DD/MM/YYYY',
-          timeZone: 'Asia/Kolkata',
-          taxRate: 5,
-          enableBarcodeScanning: true,
-          lowStockThresholdDefault: 10
-        },
-        usage: {
-          productsCount: t.productsCount || 0,
-          maxProductsQuota: t.maxProductsQuota || 5000,
-          usersCount: t.usersCount || 1,
-          maxUsersQuota: t.maxUsersQuota || 10,
-          storageUsedMb: 24,
-          maxStorageQuotaMb: 1024,
-          lastActiveAt: t.createdAt || new Date().toISOString()
-        },
-        updatedAt: t.updatedAt || t.createdAt
-      }));
+      return list.map(normalizeBackendTenant);
     } catch (err) {
       if (!isNetworkOfflineError(err)) {
-        // Return mock list if non-admin calls tenantService in UI, unless strictly blocked
         return mockStore.getTenants();
       }
       return mockStore.getTenants();
@@ -46,10 +57,16 @@ export const tenantService = {
 
   async getTenantById(id: string): Promise<Tenant | null> {
     try {
-      const t = await apiClient.admin.getTenantById(id);
-      if (t) return t;
+      const storeData = await apiClient.inventory.getStoreData(id);
+      if (storeData?.tenant) return normalizeBackendTenant(storeData.tenant);
     } catch {
-      // fallback
+      // May be Super Admin (platform scope) querying tenant summary
+      try {
+        const adminTenant = await apiClient.admin.getTenantById(id);
+        if (adminTenant) return normalizeBackendTenant(adminTenant);
+      } catch {
+        // fallback below
+      }
     }
     const tenant = mockStore.getTenant(id);
     return tenant || null;

@@ -46,7 +46,9 @@ export const PosTerminalScreen: React.FC<{ navigation: any }> = ({ navigation })
     closeShift,
     checkout,
     totals,
-    taxConfig
+    taxConfig,
+    pendingSyncCount,
+    syncPendingBills
   } = usePos();
 
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -176,6 +178,24 @@ export const PosTerminalScreen: React.FC<{ navigation: any }> = ({ navigation })
           <Icon name="barcode" size={20} color="#FFFFFF" />
         </TouchableOpacity>
       </View>
+
+      {pendingSyncCount > 0 && (
+        <TouchableOpacity
+          style={styles.offlineSyncBanner}
+          onPress={async () => {
+            const res = await syncPendingBills();
+            Alert.alert(
+              'Offline Queue Sync',
+              `Synced ${res.synced} bill(s) to server. ${res.remaining} pending.`
+            );
+          }}
+          activeOpacity={0.85}
+        >
+          <Text style={styles.offlineSyncText}>
+            ⏳ {pendingSyncCount} offline bill{pendingSyncCount === 1 ? '' : 's'} queued (PENDING_SYNC) — Tap to Sync
+          </Text>
+        </TouchableOpacity>
+      )}
 
       {/* Category Pills Slider */}
       <View style={styles.categoriesWrapper}>
@@ -831,5 +851,21 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '900',
     color: theme.colors.primary
+  },
+  offlineSyncBanner: {
+    marginHorizontal: 14,
+    marginBottom: 8,
+    backgroundColor: '#FEF3C7',
+    borderColor: '#F59E0B',
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8
+  },
+  offlineSyncText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#92400E',
+    textAlign: 'center'
   }
 });

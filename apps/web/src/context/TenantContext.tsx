@@ -30,24 +30,20 @@ export const TenantProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const loadData = async (targetId?: string) => {
     setIsLoading(true);
     try {
-      const list = await tenantService.getTenants();
-      setTenants(list);
-
       // ACCESS BOUNDARY: Platform Super Admin has NO active customer tenant
       if (isPlatformScope) {
+        const list = await tenantService.getTenants();
+        setTenants(list);
         setTenant(null);
         return;
       }
 
       // STRICT MULTI-TENANT ISOLATION:
       // Authenticated customer user is immutably bound to user.tenantId
-      let resolvedId = user?.tenantId;
-      if (!resolvedId) {
-        resolvedId = targetId || localStorage.getItem(ACTIVE_TENANT_KEY) || list[0]?.id;
-      }
-
-      const current = list.find(t => t.id === resolvedId) || list[0] || null;
+      const resolvedId = user?.tenantId || targetId || localStorage.getItem(ACTIVE_TENANT_KEY) || 'tenant-abc-supermarket';
+      const current = await tenantService.getTenantById(resolvedId);
       setTenant(current);
+      setTenants(current ? [current] : []);
       if (current) {
         localStorage.setItem(ACTIVE_TENANT_KEY, current.id);
       }

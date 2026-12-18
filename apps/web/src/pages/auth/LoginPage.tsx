@@ -53,9 +53,11 @@ export const LoginPage: React.FC = () => {
     }
 
     try {
-      const tenants = await tenantService.getTenants();
       const currentUser = await authService.getCurrentUser();
-      const userTenant = tenants.find(t => t.id === currentUser?.tenantId) || tenants[0];
+      const targetTenantId = currentUser?.tenantId;
+      const userTenant = targetTenantId
+        ? await tenantService.getTenantById(targetTenantId)
+        : (await tenantService.getTenants())[0];
 
       if (userTenant?.id) {
         await setTenantId(userTenant.id);
@@ -310,7 +312,7 @@ export const LoginPage: React.FC = () => {
                 {/* Kavitha - Store Manager */}
                 <button
                   type="button"
-                  onClick={() => quickLogin('kavitha.mgr@abcsupermarket.in', 'MANAGER')}
+                  onClick={() => quickLogin('kavitha@abcsupermarket.in', 'MANAGER')}
                   className="p-2.5 text-left rounded-lg bg-slate-50 hover:bg-blue-50/60 border border-slate-200 hover:border-blue-200 transition-all group"
                 >
                   <div className="font-bold text-slate-900 group-hover:text-blue-700 flex items-center justify-between">

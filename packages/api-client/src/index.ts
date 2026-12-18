@@ -62,7 +62,7 @@ let refreshPromise: Promise<boolean> | null = null;
 let onTokensUpdated: ((tokens: { accessToken: string | null; refreshToken: string | null }) => void) | null = null;
 
 export function setApiBaseUrl(url: string) {
-  customBaseUrl = url.replace(/\/+$/, '');
+  customBaseUrl = url.replace(/\/+$/, '').replace(/\/api\/v1$/i, '');
 }
 
 export function setAuthTokens(tokens: { accessToken: string | null; refreshToken?: string | null }) {
