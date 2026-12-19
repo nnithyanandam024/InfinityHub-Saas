@@ -392,6 +392,13 @@ export const apiClient = {
 
     async getValuation(): Promise<any> {
       return request<any>('/api/v1/inventory/reports/valuation');
+    },
+
+    async updateSettings(tenantId: string, payload: { name?: string; email?: string; phone?: string; address?: string; settings?: Record<string, any> }): Promise<any> {
+      return request<any>('/api/v1/inventory/settings', {
+        method: 'PATCH',
+        body: JSON.stringify({ tenantId, ...payload })
+      });
     }
   },
 

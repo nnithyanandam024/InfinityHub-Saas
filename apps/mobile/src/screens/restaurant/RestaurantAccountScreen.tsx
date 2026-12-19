@@ -16,6 +16,7 @@ import { Button } from '../../components/common/Button';
 import { useRestaurant } from '../../context/RestaurantContext';
 import { useTenant } from '../../context/TenantContext';
 import { useAuth } from '../../context/AuthContext';
+import { useApp } from '../../context/AppContext';
 import { Role } from '@infinityhub/types';
 
 const RESTAURANT_EVAL_ROLES: { role: Role; label: string }[] = [
@@ -27,6 +28,7 @@ const RESTAURANT_EVAL_ROLES: { role: Role; label: string }[] = [
 export const RestaurantAccountScreen: React.FC<{ navigation: any }> = () => {
   const { tenant } = useTenant();
   const { user, logout, switchRoleInCurrentTenant } = useAuth();
+  const { availableApps, activeAppId, switchApp } = useApp();
   const {
     sections,
     tables,
@@ -239,6 +241,30 @@ export const RestaurantAccountScreen: React.FC<{ navigation: any }> = () => {
             <Text style={styles.infoVal}>Local & Offline Sync</Text>
           </View>
         </View>
+
+        {/* Switch Workspace Suite */}
+        {availableApps.filter(a => a.isLicensed).length > 1 && (
+          <>
+            <Text style={[styles.sectionHeading, { marginTop: 18 }]}>Workspace Suite</Text>
+            <Text style={styles.sectionSub}>Switch between licensed applications for {tenant.name}:</Text>
+            <View style={styles.personaRow}>
+              {availableApps
+                .filter(a => a.isLicensed)
+                .map(app => (
+                  <TouchableOpacity
+                    key={app.id}
+                    style={[styles.personaChip, activeAppId === app.id && styles.personaChipActive]}
+                    onPress={() => switchApp(app.id)}
+                    activeOpacity={0.75}
+                  >
+                    <Text style={[styles.personaChipText, activeAppId === app.id && styles.personaChipTextActive]}>
+                      {app.name}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+            </View>
+          </>
+        )}
 
         {/* Switch Role within Current Outlet for Testing / Demo */}
         <Text style={[styles.sectionHeading, { marginTop: 18 }]}>Evaluation Roles</Text>

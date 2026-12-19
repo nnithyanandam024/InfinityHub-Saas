@@ -242,7 +242,7 @@ export const RestaurantTablesScreen: React.FC<{ navigation: any }> = ({ navigati
       <AppHeader
         navigation={navigation}
         title={tenant?.name || 'Restaurant Workspace'}
-        subtitleBadge={`${occupancyStats.occupiedCount} / ${occupancyStats.totalTables} Tables (${occupancyStats.occupancyRate}%)`}
+        subtitleBadge={`Demo Preview · ${occupancyStats.occupiedCount} / ${occupancyStats.totalTables} Tables`}
         icon="utensils"
         hideScanner
         onAvatarPress={() => navigation.navigate('RestaurantAccountTab')}

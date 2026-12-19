@@ -16,11 +16,14 @@ import { Button } from '../../components/common/Button';
 import { AppHeader } from '../../components/layout/AppHeader';
 import { EmptyStateCard } from '../../components/common/EmptyStateCard';
 import { usePos } from '../../context/PosContext';
+import { useAuth } from '../../context/AuthContext';
 import { Invoice } from '@infinityhub/types';
 import { MobileSalesReturnModal } from '../../components/pos/MobileSalesReturnModal';
 
 export const PosInvoicesScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const { invoices } = usePos();
+  const { user } = useAuth();
+  const canManageReturns = user?.role === 'TENANT_OWNER' || user?.role === 'MANAGER';
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedInvoiceForReturn, setSelectedInvoiceForReturn] = useState<Invoice | null>(null);
 
@@ -106,16 +109,18 @@ export const PosInvoicesScreen: React.FC<{ navigation: any }> = ({ navigation })
             label="View Receipt"
             icon="receipt"
             onPress={() => navigation.navigate('PosReceipt', { invoice: item })}
-            style={{ flex: 1, marginRight: 8 }}
+            style={{ flex: 1, marginRight: canManageReturns ? 8 : 0 }}
           />
 
-          <Button
-            size="sm"
-            variant="outline"
-            label="Sales Return"
-            onPress={() => setSelectedInvoiceForReturn(item)}
-            style={{ minWidth: 100 }}
-          />
+          {canManageReturns && (
+            <Button
+              size="sm"
+              variant="outline"
+              label="Sales Return"
+              onPress={() => setSelectedInvoiceForReturn(item)}
+              style={{ minWidth: 100 }}
+            />
+          )}
         </View>
       </View>
     );

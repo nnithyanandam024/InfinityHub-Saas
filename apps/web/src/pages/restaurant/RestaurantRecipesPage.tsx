@@ -4,6 +4,7 @@ import { useToast } from '../../context/ToastContext';
 import { restaurantService } from '../../services/restaurantService';
 import { productService } from '../../services/productService';
 import type { RestaurantRecipe, RestaurantMenuItem, Product } from '@infinityhub/types';
+import { Badge } from '../../components/ui/Badge';
 import {
   ChefHat,
   Boxes,
@@ -202,19 +203,18 @@ export const RestaurantRecipesPage: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Page Header */}
-      <div className="bg-white border border-[#E2E8F0] p-6 rounded-[18px] shadow-2xs">
+      <div className="bg-white border border-[#E2E8F0] p-6 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
         <div className="flex items-center gap-3">
-          <div className="w-12 h-12 rounded-xl bg-orange-50 text-orange-600 border border-orange-200 flex items-center justify-center shrink-0">
-            <ChefHat className="w-6 h-6" />
+          <div className="w-11 h-11 rounded-xl bg-orange-50 text-orange-600 border border-orange-200 flex items-center justify-center shrink-0">
+            <ChefHat className="w-5 h-5" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-xl font-bold text-[#0F172A] font-display">
                 Recipe & Bill of Materials (BOM) Control
               </h1>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 uppercase tracking-wider">
-                Kitchen Anti-Theft
-              </span>
+              <Badge variant="warning" size="sm">Demo Preview</Badge>
+              <Badge variant="success" size="sm">Kitchen Anti-Theft</Badge>
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
               Link menu dishes to raw inventory ingredients. Billed orders automatically deduct raw materials from stock to prevent kitchen shrinkage.
@@ -226,7 +226,7 @@ export const RestaurantRecipesPage: React.FC = () => {
       {/* Two Column Layout: Dishes List (Left) vs Recipe Editor (Right) */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left Column: Menu Items Directory */}
-        <div className="bg-white border border-[#E2E8F0] rounded-[18px] p-5 shadow-2xs space-y-4 flex flex-col h-[75vh]">
+        <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-4 flex flex-col h-[75vh]">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
               Menu Items ({menuItems.length})
@@ -283,7 +283,7 @@ export const RestaurantRecipesPage: React.FC = () => {
         </div>
 
         {/* Right Column: Recipe Ingredients Editor */}
-        <div className="lg:col-span-2 bg-white border border-[#E2E8F0] rounded-[18px] p-6 shadow-2xs space-y-6 flex flex-col justify-between">
+        <div className="lg:col-span-2 bg-white border border-[#E2E8F0] rounded-xl p-6 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-6 flex flex-col justify-between">
           {selectedRecipe ? (
             <div className="space-y-6">
               {/* Recipe Top Banner */}

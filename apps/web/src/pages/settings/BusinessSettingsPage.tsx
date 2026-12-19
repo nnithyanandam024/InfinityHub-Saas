@@ -8,6 +8,7 @@ import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Select } from '../../components/ui/Select';
 import { Badge } from '../../components/ui/Badge';
+import { PageHeader } from '../../components/ui/PageHeader';
 import { useEntitlements } from '../../hooks/useEntitlements';
 import { PlanUpgradeModal } from '../../components/subscription/PlanUpgradeModal';
 import { TenantMobileBranding } from '@infinityhub/types';
@@ -274,6 +275,8 @@ export const BusinessSettingsPage: React.FC = () => {
         if (brand.buildLogs && brand.buildLogs.length > 0) {
           setTerminalLogs(brand.buildLogs);
         }
+      }).catch(err => {
+        showToast(err?.message || 'Unable to load app branding profile', 'error');
       });
     }
   }, [tenant]);
@@ -419,50 +422,43 @@ export const BusinessSettingsPage: React.FC = () => {
 
   return (
     <div className="max-w-5xl mx-auto space-y-6">
-      {/* Header & Title */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-[#0F172A] tracking-tight flex items-center gap-2">
-            <Building className="w-5 h-5 text-blue-600" />
-            Business Profile & Store Settings
-          </h2>
-          <p className="text-xs text-[#64748B] mt-0.5">
-            Configure store identity, financial preferences, and generate custom branded Android APKs.
-          </p>
-        </div>
+      <PageHeader
+        title="Business Profile & Store Settings"
+        subtitle="Configure store identity, financial preferences, and generate custom branded Android APKs."
+        icon={Building}
+        actions={
+          <div className="flex items-center p-1 bg-slate-100/90 rounded-xl border border-[#E2E8F0]">
+            <button
+              type="button"
+              onClick={() => setActiveTab('profile')}
+              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                activeTab === 'profile'
+                  ? 'bg-white text-[#0F172A] shadow-xs'
+                  : 'text-[#475569] hover:text-[#0F172A]'
+              }`}
+            >
+              <Building className="w-3.5 h-3.5" />
+              <span>Store Profile & Defaults</span>
+            </button>
 
-        {/* Tab Navigation Pill Switcher */}
-        <div className="flex items-center p-1 bg-slate-100/90 rounded-xl border border-slate-200">
-          <button
-            type="button"
-            onClick={() => setActiveTab('profile')}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
-              activeTab === 'profile'
-                ? 'bg-white text-[#0F172A] shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <Building className="w-3.5 h-3.5" />
-            <span>Store Profile & Defaults</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('mobile_app')}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
-              activeTab === 'mobile_app'
-                ? 'bg-white text-blue-700 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <Smartphone className="w-3.5 h-3.5 text-blue-600" />
-            <span>Mobile App & Branded APK</span>
-            <span className="text-[9px] font-extrabold px-1.5 py-0.2 bg-blue-100 text-blue-800 rounded">
+            <button
+              type="button"
+              onClick={() => setActiveTab('mobile_app')}
+              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                activeTab === 'mobile_app'
+                  ? 'bg-white text-blue-700 shadow-xs'
+                  : 'text-[#475569] hover:text-[#0F172A]'
+              }`}
+            >
+              <Smartphone className="w-3.5 h-3.5 text-blue-600" />
+              <span>Mobile App & Branded APK</span>
+              <span className="text-[9px] font-extrabold px-1.5 py-0.2 bg-blue-100 text-blue-800 rounded">
               APK
             </span>
           </button>
-        </div>
-      </div>
+          </div>
+        }
+      />
 
       {/* ========================================================================= */}
       {/* TAB 1: STORE PROFILE & GENERAL DEFAULTS                                   */}

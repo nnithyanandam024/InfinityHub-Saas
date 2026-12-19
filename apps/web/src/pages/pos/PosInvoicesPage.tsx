@@ -1,8 +1,17 @@
 import React, { useState, useEffect } from 'react';
 import { useTenant } from '../../context/TenantContext';
+import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 import { posService } from '../../services/posService';
 import { ReceiptModal } from '../../components/pos/ReceiptModal';
 import { ManagerPinModal } from '../../components/pos/ManagerPinModal';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { Input } from '../../components/ui/Input';
+import { Button } from '../../components/ui/Button';
+import { Modal } from '../../components/ui/Modal';
+import { ErrorBanner } from '../../components/ui/ErrorBanner';
+import { TableContainer } from '../../components/ui/DataTable';
+import { Badge } from '../../components/ui/Badge';
 import {
   Search,
   Receipt,
@@ -18,8 +27,13 @@ import type { Invoice } from '@infinityhub/types';
 
 export const PosInvoicesPage: React.FC = () => {
   const { tenant } = useTenant();
+  const { role } = useAuth();
+  const { showToast } = useToast();
+  const canManageReturnsAndVoids = role === 'TENANT_OWNER' || role === 'MANAGER';
+
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
 
   // Modals
@@ -39,11 +53,12 @@ export const PosInvoicesPage: React.FC = () => {
   const loadInvoices = async () => {
     if (!tenant) return;
     setIsLoading(true);
+    setLoadError(null);
     try {
       const data = await posService.getInvoices(tenant.id, searchQuery);
       setInvoices(data);
-    } catch (err) {
-      console.error('Failed to load invoices:', err);
+    } catch (err: any) {
+      setLoadError(err?.message || 'Unable to load sales invoices');
     } finally {
       setIsLoading(false);
     }
@@ -91,12 +106,12 @@ export const PosInvoicesPage: React.FC = () => {
         managerApprovedBy: 'Store Supervisor'
       });
 
-      alert(`Sales Return Processed! Credit Note Generated: ${res.creditNoteNumber}`);
+      showToast(`Sales Return Processed! Credit Note Generated: ${res.creditNoteNumber}`, 'success');
       setIsReturnModalOpen(false);
       setReturnInvoice(null);
       loadInvoices();
     } catch (err: any) {
-      alert(err.message || 'Failed to process return');
+      showToast(err?.message || 'Failed to process return', 'error');
     }
   };
 
@@ -113,58 +128,56 @@ export const PosInvoicesPage: React.FC = () => {
         managerApprovedBy: pinData.managerName,
         reason: pinData.reason
       });
-      alert(`Invoice ${voidInvoiceTarget.invoiceNumber} has been officially VOIDED. Stock deductions reversed.`);
+      showToast(`Invoice ${voidInvoiceTarget.invoiceNumber} voided and stock reversed`, 'success');
       setVoidInvoiceTarget(null);
       loadInvoices();
     } catch (err: any) {
-      alert(err.message || 'Void authorization failed');
+      showToast(err?.message || 'Void authorization failed', 'error');
     }
   };
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 font-display">
-            Sales Invoices & Tax Receipts
-          </h1>
-          <p className="text-xs text-slate-500">
-            Rule 46 CGST compliant consecutive sales register, thermal reprints & return credit notes
-          </p>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <div className="relative w-64">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
+      <PageHeader
+        title="Sales Invoices & Tax Receipts"
+        subtitle="Rule 46 CGST compliant consecutive sales register, thermal reprints & return credit notes"
+        icon={Receipt}
+        actions={
+          <div className="w-full sm:w-64">
+            <Input
+              icon={Search}
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               placeholder="Search Invoice, Customer..."
-              className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 bg-white focus:outline-hidden focus:border-blue-500"
             />
           </div>
-        </div>
-      </div>
+        }
+      />
 
       {/* Invoice Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider text-[10px]">
-              <tr>
-                <th className="px-5 py-3.5">Invoice No</th>
-                <th className="px-5 py-3.5">Date & Time</th>
-                <th className="px-5 py-3.5">Customer</th>
-                <th className="px-5 py-3.5">Taxable (₹)</th>
-                <th className="px-5 py-3.5">GST (₹)</th>
-                <th className="px-5 py-3.5">Grand Total (₹)</th>
-                <th className="px-5 py-3.5">Tender Mode</th>
-                <th className="px-5 py-3.5 text-right">Actions</th>
+      {loadError && (
+        <ErrorBanner
+          compact
+          title="Failed to load invoices"
+          message={loadError}
+          onRetry={loadInvoices}
+        />
+      )}
+      <TableContainer>
+          <table className="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11px] text-[#64748B] font-semibold uppercase tracking-wider">
+                <th className="px-4 py-3">Invoice No</th>
+                <th className="px-4 py-3">Date & Time</th>
+                <th className="px-4 py-3">Customer</th>
+                <th className="px-4 py-3">Taxable (₹)</th>
+                <th className="px-4 py-3">GST (₹)</th>
+                <th className="px-4 py-3">Grand Total (₹)</th>
+                <th className="px-4 py-3">Tender Mode</th>
+                <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[#E2E8F0]">
               {isLoading ? (
                 <tr>
                   <td colSpan={8} className="px-5 py-12 text-center text-slate-400">
@@ -213,12 +226,9 @@ export const PosInvoicesPage: React.FC = () => {
                     <td className="px-5 py-4">
                       <div className="flex gap-1">
                         {inv.payments.map((p, i) => (
-                          <span
-                            key={i}
-                            className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-700 border border-slate-200"
-                          >
+                          <Badge key={i} variant="neutral" size="sm" className="uppercase">
                             {p.method}
-                          </span>
+                          </Badge>
                         ))}
                       </div>
                     </td>
@@ -227,24 +237,28 @@ export const PosInvoicesPage: React.FC = () => {
                         <button
                           onClick={() => handleOpenReceipt(inv)}
                           title="Reprint Thermal Receipt"
-                          className="p-1.5 rounded-lg text-slate-600 hover:text-blue-600 hover:bg-blue-50 transition-colors"
+                          className="p-1.5 rounded-lg text-slate-600 hover:text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
                         >
                           <Printer className="w-4 h-4" />
                         </button>
-                        <button
-                          onClick={() => handleInitiateReturn(inv)}
-                          title="Verified Return & Credit Note"
-                          className="p-1.5 rounded-lg text-slate-600 hover:text-amber-600 hover:bg-amber-50 transition-colors"
-                        >
-                          <RotateCcw className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => handleInitiateVoid(inv)}
-                          title="Manager Void (PIN Protected)"
-                          className="p-1.5 rounded-lg text-slate-600 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                        >
-                          <Ban className="w-4 h-4" />
-                        </button>
+                        {canManageReturnsAndVoids && (
+                          <>
+                            <button
+                              onClick={() => handleInitiateReturn(inv)}
+                              title="Verified Return & Credit Note"
+                              className="p-1.5 rounded-lg text-slate-600 hover:text-amber-600 hover:bg-amber-50 transition-colors cursor-pointer"
+                            >
+                              <RotateCcw className="w-4 h-4" />
+                            </button>
+                            <button
+                              onClick={() => handleInitiateVoid(inv)}
+                              title="Manager Void (PIN Protected)"
+                              className="p-1.5 rounded-lg text-slate-600 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                            >
+                              <Ban className="w-4 h-4" />
+                            </button>
+                          </>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -252,8 +266,7 @@ export const PosInvoicesPage: React.FC = () => {
               )}
             </tbody>
           </table>
-        </div>
-      </div>
+      </TableContainer>
 
       {/* MODALS */}
       <ReceiptModal
@@ -276,68 +289,59 @@ export const PosInvoicesPage: React.FC = () => {
       />
 
       {/* Return Modal */}
-      {isReturnModalOpen && returnInvoice && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-          <div className="w-full max-w-md bg-white rounded-2xl p-6 shadow-xl border border-slate-200 space-y-4">
-            <h3 className="text-sm font-bold text-slate-900 font-display">
-              Process Sales Return & Issue Credit Note
-            </h3>
-            <p className="text-xs text-slate-500">
-              Original Invoice: <span className="font-bold text-slate-900">{returnInvoice.invoiceNumber}</span> (₹{returnInvoice.grandTotal})
-            </p>
+      <Modal
+        isOpen={isReturnModalOpen && !!returnInvoice}
+        onClose={() => setIsReturnModalOpen(false)}
+        title="Process Sales Return & Issue Credit Note"
+        description={returnInvoice ? `Original Invoice: ${returnInvoice.invoiceNumber} (₹${returnInvoice.grandTotal})` : undefined}
+        maxWidth="md"
+      >
+        <div className="space-y-4">
+          <div>
+            <label className="block text-xs font-semibold text-[#0F172A] mb-1">
+              Return Reason
+            </label>
+            <select
+              value={returnReason}
+              onChange={e => setReturnReason(e.target.value)}
+              className="w-full px-3 py-2 text-xs rounded-lg border border-[#E2E8F0] bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+            >
+              <option value="Defective product">Defective / Damaged Item</option>
+              <option value="Customer Exchange">Customer Size / Spec Exchange</option>
+              <option value="Dissatisfied with performance">Dissatisfied with performance</option>
+              <option value="Incorrect billing">Incorrect billing</option>
+            </select>
+          </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Return Reason
-              </label>
-              <select
-                value={returnReason}
-                onChange={e => setReturnReason(e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300"
-              >
-                <option value="Defective product">Defective / Damaged Item</option>
-                <option value="Customer Exchange">Customer Size / Spec Exchange</option>
-                <option value="Dissatisfied with performance">Dissatisfied with performance</option>
-                <option value="Incorrect billing">Incorrect billing</option>
-              </select>
-            </div>
+          <div>
+            <label className="block text-xs font-semibold text-[#0F172A] mb-1">
+              Refund Tender Payout
+            </label>
+            <select
+              value={returnMethod}
+              onChange={e => setReturnMethod(e.target.value as any)}
+              className="w-full px-3 py-2 text-xs rounded-lg border border-[#E2E8F0] bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+            >
+              <option value="cash">Cash (Deducted from Register Drawer)</option>
+              <option value="upi">UPI / Instant Bank Transfer</option>
+              <option value="store_credit">Store Credit Note / Khata Credit</option>
+            </select>
+          </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Refund Tender Payout
-              </label>
-              <select
-                value={returnMethod}
-                onChange={e => setReturnMethod(e.target.value as any)}
-                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300"
-              >
-                <option value="cash">Cash (Deducted from Register Drawer)</option>
-                <option value="upi">UPI / Instant Bank Transfer</option>
-                <option value="store_credit">Store Credit Note / Khata Credit</option>
-              </select>
-            </div>
+          <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-900">
+            This action will automatically restock the returned items in inventory and issue an official GST Credit Note.
+          </div>
 
-            <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900">
-              This action will automatically restock the returned items in inventory and issue an official GST Credit Note.
-            </div>
-
-            <div className="flex gap-2 pt-2">
-              <button
-                onClick={() => setIsReturnModalOpen(false)}
-                className="flex-1 py-2 text-xs font-semibold rounded-xl border border-slate-200 text-slate-700"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleConfirmReturn}
-                className="flex-1 py-2 text-xs font-bold rounded-xl bg-amber-600 hover:bg-amber-700 text-white"
-              >
-                Issue Credit Note
-              </button>
-            </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button size="sm" variant="outline" onClick={() => setIsReturnModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button size="sm" variant="primary" onClick={handleConfirmReturn}>
+              Issue Credit Note
+            </Button>
           </div>
         </div>
-      )}
+      </Modal>
     </div>
   );
 };

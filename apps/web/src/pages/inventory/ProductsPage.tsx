@@ -12,6 +12,8 @@ import { Input } from '../../components/ui/Input';
 import { Select } from '../../components/ui/Select';
 import { Badge } from '../../components/ui/Badge';
 import { EmptyState, LoadingSpinner } from '../../components/ui/EmptyState';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { ErrorBanner } from '../../components/ui/ErrorBanner';
 import { formatCurrency, getStockStatus } from '@infinityhub/ui';
 import {
   Boxes,
@@ -46,6 +48,7 @@ export const ProductsPage: React.FC = () => {
   const [categories, setCategories] = useState<Category[]>([]);
   const [brands, setBrands] = useState<Brand[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
@@ -87,15 +90,17 @@ export const ProductsPage: React.FC = () => {
   const loadData = async () => {
     if (!tenant) return;
     setIsLoading(true);
+    setLoadError(null);
     try {
-      const [prods, cats, brds] = await Promise.all([
+      const [prods, cats] = await Promise.all([
         productService.getProducts(tenant.id),
-        categoryService.getCategories(tenant.id),
-        brandService.getBrands(tenant.id)
+        categoryService.getCategories(tenant.id)
       ]);
       setProducts(prods);
       setCategories(cats);
-      setBrands(brds);
+      setBrands([]);
+    } catch (err: any) {
+      setLoadError(err?.message || 'Unable to load products catalog');
     } finally {
       setIsLoading(false);
     }
@@ -190,47 +195,42 @@ export const ProductsPage: React.FC = () => {
     return <LoadingSpinner text="Loading catalog..." />;
   }
 
+  if (loadError) {
+    return (
+      <ErrorBanner
+        title="Failed to load catalog"
+        message={loadError}
+        onRetry={loadData}
+      />
+    );
+  }
+
   return (
     <div className="space-y-6">
-      {/* Header Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-            <Boxes className="w-5 h-5 text-primary-600" />
-            Products & Inventory Catalog
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Manage your store catalog, manufacturer brands, variants, barcode generation, and stock thresholds.
-          </p>
-        </div>
-
-        {hasPermission('inventory.products.create') ? (
-          <div className="flex items-center gap-2">
-            <Link to="/inventory/bundles">
-              <Button size="sm" variant="outline" className="flex items-center gap-1.5">
-                <Layers className="w-4 h-4" />
-                Bundles & Kits
-              </Button>
-            </Link>
+      <PageHeader
+        title="Products & Inventory Catalog"
+        subtitle="Manage your store catalog, manufacturer brands, variants, barcode generation, and stock thresholds."
+        icon={Boxes}
+        actions={
+          hasPermission('inventory.products.create') ? (
             <Link to="/inventory/products/new">
-              <Button size="sm" variant="primary" className="flex items-center gap-1.5">
-                <Plus className="w-4 h-4" />
+              <Button size="sm" variant="primary" icon={Plus}>
                 Add Product
               </Button>
             </Link>
-          </div>
-        ) : (
-          <div className="text-xs text-slate-400 italic">
-            Add Product restricted for your role
-          </div>
-        )}
-      </div>
+          ) : (
+            <span className="text-xs text-[#64748B] italic">
+              Add Product restricted for your role
+            </span>
+          )
+        }
+      />
 
       {/* Filter Toolbar & View Switcher */}
       <Card className="p-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3 pb-3 border-b border-[#F1F5F9]">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-[#0F172A] dark:text-white">
+            <span className="text-xs font-bold text-[#0F172A]">
               Catalog Items
             </span>
             <span className="text-xs text-slate-500">
@@ -244,14 +244,14 @@ export const ProductsPage: React.FC = () => {
           </div>
 
           {/* List / Grid View Switcher */}
-          <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700 self-start sm:self-auto">
+          <div className="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200 self-start sm:self-auto">
             <button
               type="button"
               onClick={() => handleViewModeChange('list')}
               className={`px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
                 viewMode === 'list'
-                  ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-2xs'
-                  : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                  ? 'bg-white text-blue-600 shadow-2xs'
+                  : 'text-slate-500 hover:text-slate-800'
               }`}
               title="Switch to List (Table) view"
             >
@@ -263,8 +263,8 @@ export const ProductsPage: React.FC = () => {
               onClick={() => handleViewModeChange('grid')}
               className={`px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
                 viewMode === 'grid'
-                  ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-2xs'
-                  : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                  ? 'bg-white text-blue-600 shadow-2xs'
+                  : 'text-slate-500 hover:text-slate-800'
               }`}
               title="Switch to Grid (Card) view"
             >
@@ -369,10 +369,10 @@ export const ProductsPage: React.FC = () => {
               return (
                 <div
                   key={product.id}
-                  className="bg-white dark:bg-slate-900 rounded-xl border border-[#E2E8F0] dark:border-slate-800 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between overflow-hidden group"
+                  className="bg-white rounded-xl border border-[#E2E8F0] shadow-2xs hover:shadow-md transition-all flex flex-col justify-between overflow-hidden group"
                 >
                   {/* Top Photo Media Banner */}
-                  <div className="relative w-full h-40 bg-slate-100 dark:bg-slate-800/80 overflow-hidden border-b border-slate-100 dark:border-slate-800 flex items-center justify-center">
+                  <div className="relative w-full h-40 bg-slate-100 overflow-hidden border-b border-slate-100 flex items-center justify-center">
                     {product.thumbnailPath || product.imagePath ? (
                       <img
                         src={product.thumbnailPath || product.imagePath}
@@ -392,11 +392,11 @@ export const ProductsPage: React.FC = () => {
 
                     {/* Fallback Graphic */}
                     <div
-                      className={`grid-card-fb w-full h-full flex-col items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-800/50 dark:to-slate-800 text-slate-400 ${
+                      className={`grid-card-fb w-full h-full flex-col items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100 text-slate-400 ${
                         product.thumbnailPath || product.imagePath ? 'hidden' : 'flex'
                       }`}
                     >
-                      <div className="w-10 h-10 rounded-xl bg-white dark:bg-slate-700/70 shadow-2xs border border-slate-200/70 dark:border-slate-600 flex items-center justify-center text-slate-400">
+                      <div className="w-10 h-10 rounded-xl bg-white shadow-2xs border border-slate-200/70 flex items-center justify-center text-slate-400">
                         <Boxes className="w-5 h-5" />
                       </div>
                       <span className="text-[10px] font-semibold text-slate-400 mt-1.5 uppercase tracking-wider">
@@ -442,33 +442,33 @@ export const ProductsPage: React.FC = () => {
                   </div>
 
                   {/* Card Content */}
-                  <div className="p-4 pb-3 border-b border-slate-100 dark:border-slate-800/80">
+                  <div className="p-4 pb-3 border-b border-slate-100">
                     <Link
                       to={`/inventory/products/${product.id}`}
-                      className="font-bold text-sm text-[#0F172A] dark:text-white group-hover:text-blue-600 transition-colors line-clamp-2 leading-snug"
+                      className="font-bold text-sm text-[#0F172A] group-hover:text-blue-600 transition-colors line-clamp-2 leading-snug"
                     >
                       {product.name}
                     </Link>
 
                     <div className="flex items-center gap-1.5 mt-1 text-[11px] text-slate-500">
-                      {brand && <span className="font-medium text-slate-700 dark:text-slate-300">{brand.name}</span>}
+                      {brand && <span className="font-medium text-slate-700">{brand.name}</span>}
                       {brand && <span>·</span>}
                       <span className="truncate">{category?.name || product.categoryName || 'General'}</span>
                     </div>
                   </div>
 
                   {/* Card Body: Pricing & Stock */}
-                  <div className="p-4 py-3 space-y-3 flex-1 bg-slate-50/50 dark:bg-slate-900/40">
+                  <div className="p-4 py-3 space-y-3 flex-1 bg-slate-50/50">
                     <div className="flex items-baseline justify-between">
                       <div>
                         <span className="text-[10px] uppercase font-semibold text-slate-400 block">Retail Price</span>
-                        <span className="text-base font-extrabold text-[#0F172A] dark:text-white">
+                        <span className="text-base font-extrabold text-[#0F172A]">
                           {formatCurrency(product.sellingPrice, currencySymbol)}
                         </span>
                       </div>
                       <div className="text-right">
                         <span className="text-[10px] uppercase font-semibold text-slate-400 block">Cost / Margin</span>
-                        <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">
+                        <span className="text-xs font-semibold text-slate-600">
                           {formatCurrency(product.costPrice, currencySymbol)}
                           <span className="ml-1 text-[10px] text-emerald-600 font-bold">({margin}%)</span>
                         </span>
@@ -476,8 +476,8 @@ export const ProductsPage: React.FC = () => {
                     </div>
 
                     {/* SKU & Barcode */}
-                    <div className="flex items-center justify-between text-[11px] text-slate-500 bg-white dark:bg-slate-800 px-2.5 py-1.5 rounded-lg border border-slate-200/70 dark:border-slate-700">
-                      <span className="font-mono text-slate-700 dark:text-slate-300 truncate">SKU: {product.sku}</span>
+                    <div className="flex items-center justify-between text-[11px] text-slate-500 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200/70">
+                      <span className="font-mono text-slate-700 truncate">SKU: {product.sku}</span>
                       {product.barcode && (
                         <span className="font-mono text-slate-400 text-[10px] shrink-0">#{product.barcode}</span>
                       )}
@@ -487,11 +487,11 @@ export const ProductsPage: React.FC = () => {
                     <div>
                       <div className="flex items-center justify-between text-[11px] mb-1">
                         <span className="text-slate-500">Available Stock:</span>
-                        <span className="font-bold text-slate-900 dark:text-white">
+                        <span className="font-bold text-slate-900">
                           {product.stockQuantity} {product.unit}
                         </span>
                       </div>
-                      <div className="w-full bg-slate-200 dark:bg-slate-700 h-1.5 rounded-full overflow-hidden">
+                      <div className="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden">
                         <div
                           className={`h-full rounded-full transition-all ${
                             stockStatus.status === 'normal'
@@ -512,13 +512,13 @@ export const ProductsPage: React.FC = () => {
                   </div>
 
                   {/* Card Footer Actions */}
-                  <div className="p-3 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-1">
+                  <div className="p-3 bg-white border-t border-slate-100 flex items-center justify-between gap-1">
                     <div className="flex items-center gap-1">
                       <Link to={`/inventory/products/${product.id}`}>
                         <button
                           type="button"
                           title="View Product Details"
-                          className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-lg transition-colors cursor-pointer"
+                          className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
                         >
                           <Eye className="w-4 h-4" />
                         </button>
@@ -528,7 +528,7 @@ export const ProductsPage: React.FC = () => {
                         type="button"
                         title="Barcode Label Studio"
                         onClick={() => setBarcodeProduct(product)}
-                        className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-lg transition-colors cursor-pointer"
+                        className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
                       >
                         <BarcodeIcon className="w-4 h-4" />
                       </button>
@@ -538,7 +538,7 @@ export const ProductsPage: React.FC = () => {
                           type="button"
                           title="Quick Stock Adjustment"
                           onClick={() => setAdjustingProduct(product)}
-                          className="p-1.5 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 rounded-lg transition-colors cursor-pointer"
+                          className="p-1.5 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer"
                         >
                           <Sliders className="w-4 h-4" />
                         </button>
@@ -551,7 +551,7 @@ export const ProductsPage: React.FC = () => {
                           <button
                             type="button"
                             title="Edit Product"
-                            className="p-1.5 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
+                            className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
                           >
                             <Edit2 className="w-4 h-4" />
                           </button>
@@ -564,7 +564,7 @@ export const ProductsPage: React.FC = () => {
                             type="button"
                             title="Archive Product"
                             onClick={() => handleArchive(product)}
-                            className="p-1.5 text-slate-400 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40 rounded-lg transition-colors cursor-pointer"
+                            className="p-1.5 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors cursor-pointer"
                           >
                             <Archive className="w-4 h-4" />
                           </button>
@@ -572,7 +572,7 @@ export const ProductsPage: React.FC = () => {
                             type="button"
                             title="Delete Product"
                             onClick={() => handleDeleteProduct(product)}
-                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition-colors cursor-pointer"
+                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -588,7 +588,7 @@ export const ProductsPage: React.FC = () => {
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-left border-collapse">
               <thead>
-                <tr className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-700 text-slate-500 font-semibold uppercase tracking-wider text-[10px]">
+                <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11px] text-[#64748B] font-semibold uppercase tracking-wider">
                   <th className="py-3 px-4">Product Name & Brand</th>
                   <th className="py-3 px-4">SKU / Barcode</th>
                   <th className="py-3 px-4">Category</th>
@@ -599,19 +599,19 @@ export const ProductsPage: React.FC = () => {
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody className="divide-y divide-[#E2E8F0]">
                 {paginatedProducts.map(product => {
                   const stockStatus = getStockStatus(product.stockQuantity, product.minimumStock);
                   return (
                     <tr
                       key={product.id}
-                      className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50 transition-colors"
+                      className="hover:bg-slate-50/80 transition-colors"
                     >
                       {/* Product Thumbnail, Name & Brand */}
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-3">
                           {/* 44x44px Thumbnail Avatar */}
-                          <div className="w-11 h-11 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 overflow-hidden shrink-0 flex items-center justify-center relative shadow-2xs">
+                          <div className="w-11 h-11 rounded-lg bg-slate-100 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center relative shadow-2xs">
                             {product.thumbnailPath || product.imagePath ? (
                               <img
                                 src={product.thumbnailPath || product.imagePath}
@@ -629,7 +629,7 @@ export const ProductsPage: React.FC = () => {
                               />
                             ) : null}
                             <div
-                              className={`list-thumb-fb w-full h-full items-center justify-center text-slate-400 font-bold text-xs uppercase bg-slate-100 dark:bg-slate-800 ${
+                              className={`list-thumb-fb w-full h-full items-center justify-center text-slate-400 font-bold text-xs uppercase bg-slate-100 ${
                                 product.thumbnailPath || product.imagePath ? 'hidden' : 'flex'
                               }`}
                             >
@@ -642,7 +642,7 @@ export const ProductsPage: React.FC = () => {
                             <div className="flex items-center gap-2">
                               <Link
                                 to={`/inventory/products/${product.id}`}
-                                className="font-bold text-slate-900 dark:text-white hover:text-blue-600 block transition-colors truncate max-w-xs sm:max-w-md"
+                                className="font-bold text-slate-900 hover:text-blue-600 block transition-colors truncate max-w-xs sm:max-w-md"
                               >
                                 {product.name}
                               </Link>
@@ -659,7 +659,7 @@ export const ProductsPage: React.FC = () => {
                             </div>
                             <div className="flex items-center gap-2 mt-0.5 text-[11px] text-slate-400">
                               {product.brandName && (
-                                <span className="text-indigo-600 dark:text-indigo-400 font-medium flex items-center gap-0.5">
+                                <span className="text-indigo-600 font-medium flex items-center gap-0.5">
                                   <Award className="w-3 h-3" />
                                   {product.brandName}
                                 </span>
@@ -671,7 +671,7 @@ export const ProductsPage: React.FC = () => {
                       </td>
 
                       {/* SKU & Barcode */}
-                      <td className="py-3.5 px-4 font-mono text-[11px] text-slate-600 dark:text-slate-400">
+                      <td className="py-3.5 px-4 font-mono text-[11px] text-slate-600">
                         <div>{product.sku}</div>
                         {product.barcode && (
                           <div className="text-[10px] text-slate-400">{product.barcode}</div>
@@ -679,13 +679,13 @@ export const ProductsPage: React.FC = () => {
                       </td>
 
                       {/* Category */}
-                      <td className="py-3.5 px-4 text-slate-600 dark:text-slate-400 font-medium">
+                      <td className="py-3.5 px-4 text-slate-600 font-medium">
                         {product.categoryName || 'Uncategorized'}
                       </td>
 
                       {/* Stock Quantity */}
                       <td className="py-3.5 px-4 text-center">
-                        <div className="font-bold text-sm text-slate-900 dark:text-white">
+                        <div className="font-bold text-sm text-slate-900">
                           {product.stockQuantity} {product.unit}
                         </div>
                         <div className="text-[10px] text-slate-400">
@@ -719,7 +719,7 @@ export const ProductsPage: React.FC = () => {
                             type="button"
                             title="Print Barcode Label"
                             onClick={() => setBarcodeProduct(product)}
-                            className="p-1 text-slate-500 hover:text-primary-600 hover:bg-primary-50 dark:hover:bg-primary-950/40 rounded transition-colors"
+                            className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
                           >
                             <BarcodeIcon className="w-4 h-4" />
                           </button>
@@ -728,7 +728,7 @@ export const ProductsPage: React.FC = () => {
                             <button
                               type="button"
                               title="View Details"
-                              className="p-1 text-slate-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded transition-colors"
+                              className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
                             >
                               <Eye className="w-4 h-4" />
                             </button>
@@ -739,7 +739,7 @@ export const ProductsPage: React.FC = () => {
                               type="button"
                               title="Quick Stock Adjustment"
                               onClick={() => setAdjustingProduct(product)}
-                              className="p-1 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 rounded transition-colors"
+                              className="p-1.5 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer"
                             >
                               <Sliders className="w-4 h-4" />
                             </button>
@@ -750,7 +750,7 @@ export const ProductsPage: React.FC = () => {
                               <button
                                 type="button"
                                 title="Edit Product"
-                                className="p-1 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded transition-colors"
+                                className="p-1.5 text-slate-500 hover:text-[#0F172A] hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
                               >
                                 <Edit2 className="w-4 h-4" />
                               </button>
@@ -763,7 +763,7 @@ export const ProductsPage: React.FC = () => {
                                 type="button"
                                 title="Archive Product"
                                 onClick={() => handleArchive(product)}
-                                className="p-1 text-slate-400 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40 rounded transition-colors"
+                                className="p-1.5 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors cursor-pointer"
                               >
                                 <Archive className="w-4 h-4" />
                               </button>
@@ -771,7 +771,7 @@ export const ProductsPage: React.FC = () => {
                                 type="button"
                                 title="Delete Product"
                                 onClick={() => handleDeleteProduct(product)}
-                                className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded transition-colors"
+                                className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
                               >
                                 <Trash2 className="w-4 h-4" />
                               </button>
@@ -789,13 +789,13 @@ export const ProductsPage: React.FC = () => {
 
         {/* Pagination Footer */}
         {filteredProducts.length > 0 && (
-          <div className="px-4 py-3 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between text-xs text-slate-500">
+          <div className="px-4 py-3 bg-[#F8FAFC] border-t border-[#E2E8F0] flex items-center justify-between text-xs text-[#64748B]">
             <div>
-              Showing <span className="font-semibold text-slate-900 dark:text-white">{(page - 1) * pageSize + 1}</span> to{' '}
-              <span className="font-semibold text-slate-900 dark:text-white">
+              Showing <span className="font-semibold text-[#0F172A]">{(page - 1) * pageSize + 1}</span> to{' '}
+              <span className="font-semibold text-[#0F172A]">
                 {Math.min(page * pageSize, filteredProducts.length)}
               </span>{' '}
-              of <span className="font-semibold text-slate-900 dark:text-white">{filteredProducts.length}</span> products
+              of <span className="font-semibold text-[#0F172A]">{filteredProducts.length}</span> products
             </div>
 
             <div className="flex items-center gap-1">

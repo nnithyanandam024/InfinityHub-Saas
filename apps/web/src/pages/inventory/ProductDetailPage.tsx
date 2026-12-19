@@ -10,6 +10,8 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../..
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { LoadingSpinner, EmptyState } from '../../components/ui/EmptyState';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { ErrorBanner } from '../../components/ui/ErrorBanner';
 import { formatCurrency, formatDateTime, getStockStatus } from '@infinityhub/ui';
 import {
   ArrowLeft,
@@ -42,6 +44,7 @@ export const ProductDetailPage: React.FC = () => {
   const [variants, setVariants] = useState<ProductVariant[]>([]);
   const [bundle, setBundle] = useState<ProductBundle | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // Modals
   const [isAdjustModalOpen, setIsAdjustModalOpen] = useState(false);
@@ -51,6 +54,7 @@ export const ProductDetailPage: React.FC = () => {
   const loadProduct = async () => {
     if (!tenant || !id) return;
     setIsLoading(true);
+    setLoadError(null);
     try {
       const [prod, movs, vars, bdl] = await Promise.all([
         productService.getProductById(tenant.id, id),
@@ -62,6 +66,8 @@ export const ProductDetailPage: React.FC = () => {
       setMovements(movs);
       setVariants(vars);
       setBundle(bdl);
+    } catch (err: any) {
+      setLoadError(err?.message || 'Unable to load product profile');
     } finally {
       setIsLoading(false);
     }
@@ -73,6 +79,16 @@ export const ProductDetailPage: React.FC = () => {
 
   if (isLoading) {
     return <LoadingSpinner text="Loading product profile..." />;
+  }
+
+  if (loadError) {
+    return (
+      <ErrorBanner
+        title="Failed to load product"
+        message={loadError}
+        onRetry={loadProduct}
+      />
+    );
   }
 
   if (!product) {
@@ -100,85 +116,66 @@ export const ProductDetailPage: React.FC = () => {
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-12">
-      {/* Top Header & Breadcrumbs */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <Link
-            to="/inventory/products"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-white mb-2 transition-colors"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            Back to Inventory
-          </Link>
-          <div className="flex items-center gap-3 flex-wrap">
-            <h2 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
-              {product.name}
-            </h2>
+      <PageHeader
+        title={product.name}
+        subtitle={`SKU: ${product.sku} · Category: ${product.categoryName || 'General'}${product.internalCode ? ` · Bin / Ref: ${product.internalCode}` : ''}`}
+        backTo="/inventory/products"
+        backLabel="Back to Products Catalog"
+        badge={
+          <div className="flex flex-wrap items-center gap-1.5">
             {product.brandName && (
-              <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+              <Badge variant="info" size="sm">
                 <Award className="w-3 h-3" />
                 {product.brandName}
-              </span>
+              </Badge>
             )}
             <span
               className={`inline-flex items-center text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${stockStatus.badgeClass}`}
             >
               {stockStatus.label}
             </span>
-            {product.isBundle && (
-              <Badge variant="primary">Bundle / Kit</Badge>
-            )}
-            {product.hasVariants && (
-              <Badge variant="neutral">{variants.length} Variants</Badge>
-            )}
+            {product.isBundle && <Badge variant="primary" size="sm">Bundle / Kit</Badge>}
+            {product.hasVariants && <Badge variant="neutral" size="sm">{variants.length} Variants</Badge>}
           </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            SKU: <span className="font-mono font-medium text-slate-700 dark:text-slate-300">{product.sku}</span> · Category:{' '}
-            <span className="font-medium text-slate-700 dark:text-slate-300">{product.categoryName}</span>
-            {product.internalCode && ` · Bin / Ref: ${product.internalCode}`}
-          </p>
-        </div>
-
-        {/* Action Buttons */}
-        <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => openBarcodeStudio()}
-            className="flex items-center gap-1.5"
-          >
-            <BarcodeIcon className="w-4 h-4" />
-            Print Barcode
-          </Button>
-
-          {hasPermission('inventory.stock.adjust') && (
+        }
+        actions={
+          <>
             <Button
               size="sm"
               variant="outline"
-              onClick={() => setIsAdjustModalOpen(true)}
-              className="flex items-center gap-1.5"
+              icon={BarcodeIcon}
+              onClick={() => openBarcodeStudio()}
             >
-              <Sliders className="w-4 h-4" />
-              Adjust Stock
+              Print Barcode
             </Button>
-          )}
 
-          {hasPermission('inventory.products.update') && (
-            <Link to={`/inventory/products/${product.id}/edit`}>
-              <Button size="sm" variant="primary" className="flex items-center gap-1.5">
-                <Edit2 className="w-4 h-4" />
-                Edit Product
+            {hasPermission('inventory.stock.adjust') && (
+              <Button
+                size="sm"
+                variant="outline"
+                icon={Sliders}
+                onClick={() => setIsAdjustModalOpen(true)}
+              >
+                Adjust Stock
               </Button>
-            </Link>
-          )}
-        </div>
-      </div>
+            )}
+
+            {hasPermission('inventory.products.update') && (
+              <Link to={`/inventory/products/${product.id}/edit`}>
+                <Button size="sm" variant="primary" icon={Edit2}>
+                  Edit Product
+                </Button>
+              </Link>
+            )}
+          </>
+        }
+      />
 
       {/* Product Hero Visual Card */}
       {(product.imagePath || product.thumbnailPath) && (
         <Card className="overflow-hidden">
           <div className="flex flex-col sm:flex-row items-center gap-6 p-6">
-            <div className="w-full sm:w-52 h-52 rounded-xl bg-slate-100 dark:bg-slate-800 overflow-hidden border border-slate-200 dark:border-slate-700 shrink-0 shadow-xs">
+            <div className="w-full sm:w-52 h-52 rounded-xl bg-slate-100 overflow-hidden border border-slate-200 shrink-0 shadow-xs">
               <img
                 src={product.imagePath || product.thumbnailPath}
                 alt={product.name}
@@ -187,7 +184,7 @@ export const ProductDetailPage: React.FC = () => {
             </div>
             <div className="space-y-3 flex-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-xs font-bold uppercase tracking-wider text-blue-600 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 px-2.5 py-0.5 rounded-full">
+                <span className="text-xs font-bold uppercase tracking-wider text-blue-600 bg-blue-50 border border-blue-200 px-2.5 py-0.5 rounded-full">
                   {product.categoryName || 'Catalog Item'}
                 </span>
                 {product.brandName && (
@@ -196,20 +193,20 @@ export const ProductDetailPage: React.FC = () => {
                   </span>
                 )}
               </div>
-              <h3 className="text-xl font-bold text-slate-900 dark:text-white">
+              <h3 className="text-xl font-bold text-slate-900">
                 {product.name}
               </h3>
               {product.description && (
-                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed max-w-2xl">
+                <p className="text-xs text-slate-600 leading-relaxed max-w-2xl">
                   {product.description}
                 </p>
               )}
               <div className="flex items-center gap-4 text-xs text-slate-500 pt-1 flex-wrap">
-                <span>SKU: <strong className="text-slate-800 dark:text-slate-200 font-mono">{product.sku}</strong></span>
+                <span>SKU: <strong className="text-slate-800 font-mono">{product.sku}</strong></span>
                 {product.barcode && (
-                  <span>Barcode: <strong className="text-slate-800 dark:text-slate-200 font-mono">{product.barcode}</strong></span>
+                  <span>Barcode: <strong className="text-slate-800 font-mono">{product.barcode}</strong></span>
                 )}
-                <span>Unit: <strong className="text-slate-800 dark:text-slate-200">{product.unit}</strong></span>
+                <span>Unit: <strong className="text-slate-800">{product.unit}</strong></span>
               </div>
             </div>
           </div>
@@ -222,7 +219,7 @@ export const ProductDetailPage: React.FC = () => {
           <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block mb-1">
             Current Stock
           </span>
-          <div className="text-2xl font-bold text-slate-900 dark:text-white">
+          <div className="text-2xl font-bold text-slate-900">
             {product.stockQuantity}{' '}
             <span className="text-xs font-normal text-slate-500">{product.unit}</span>
           </div>
@@ -247,7 +244,7 @@ export const ProductDetailPage: React.FC = () => {
           <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block mb-1">
             Purchase Cost
           </span>
-          <div className="text-2xl font-bold text-slate-700 dark:text-slate-300">
+          <div className="text-2xl font-bold text-slate-700">
             {formatCurrency(product.costPrice, currencySymbol)}
           </div>
           <span className="text-[11px] text-slate-400 mt-1 block">
@@ -259,7 +256,7 @@ export const ProductDetailPage: React.FC = () => {
           <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block mb-1">
             Gross Margin
           </span>
-          <div className="text-2xl font-bold text-primary-600">
+          <div className="text-2xl font-bold text-blue-600">
             {marginPercentage}%
           </div>
           <span className="text-[11px] text-slate-400 mt-1 block">
@@ -286,7 +283,7 @@ export const ProductDetailPage: React.FC = () => {
             <div className="overflow-x-auto">
               <table className="w-full text-xs text-left border-collapse">
                 <thead>
-                  <tr className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-700 text-slate-500 font-semibold uppercase tracking-wider text-[10px]">
+                  <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider text-[10px]">
                     <th className="py-2.5 px-4">Variant Attributes</th>
                     <th className="py-2.5 px-4">SKU</th>
                     <th className="py-2.5 px-4">Barcode</th>
@@ -296,32 +293,32 @@ export const ProductDetailPage: React.FC = () => {
                     <th className="py-2.5 px-4 text-center">Labels</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                <tbody className="divide-y divide-slate-100">
                   {variants.map(v => (
-                    <tr key={v.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40">
-                      <td className="py-3 px-4 font-semibold text-slate-900 dark:text-white">
+                    <tr key={v.id} className="hover:bg-slate-50/60">
+                      <td className="py-3 px-4 font-semibold text-slate-900">
                         {Object.entries(v.attributes).map(([k, val]) => `${k}: ${val}`).join(' · ')}
                       </td>
-                      <td className="py-3 px-4 font-mono text-slate-600 dark:text-slate-400">
+                      <td className="py-3 px-4 font-mono text-slate-600">
                         {v.sku}
                       </td>
-                      <td className="py-3 px-4 font-mono text-slate-600 dark:text-slate-400">
+                      <td className="py-3 px-4 font-mono text-slate-600">
                         {v.barcode || '-'}
                       </td>
-                      <td className="py-3 px-4 text-right text-slate-600 dark:text-slate-400">
+                      <td className="py-3 px-4 text-right text-slate-600">
                         {formatCurrency(v.costPrice, currencySymbol)}
                       </td>
                       <td className="py-3 px-4 text-right font-bold text-emerald-600">
                         {formatCurrency(v.sellingPrice, currencySymbol)}
                       </td>
-                      <td className="py-3 px-4 text-center font-bold text-slate-800 dark:text-slate-200">
+                      <td className="py-3 px-4 text-center font-bold text-slate-800">
                         {v.stockQuantity}
                       </td>
                       <td className="py-3 px-4 text-center">
                         <button
                           type="button"
                           onClick={() => openBarcodeStudio(v)}
-                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary-600 hover:underline"
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:underline"
                         >
                           <Printer className="w-3 h-3" /> Label
                         </button>
@@ -340,7 +337,7 @@ export const ProductDetailPage: React.FC = () => {
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-sm flex items-center gap-2">
-              <PackageCheck className="w-4 h-4 text-primary-600" />
+              <PackageCheck className="w-4 h-4 text-blue-600" />
               Bundle Components & Bill of Materials
             </CardTitle>
             <CardDescription>Items bundled together inside this master SKU</CardDescription>
@@ -349,7 +346,7 @@ export const ProductDetailPage: React.FC = () => {
             <div className="overflow-x-auto">
               <table className="w-full text-xs text-left">
                 <thead>
-                  <tr className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-700 text-slate-500 uppercase tracking-wider text-[10px]">
+                  <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase tracking-wider text-[10px]">
                     <th className="py-2.5 px-4">Component Product</th>
                     <th className="py-2.5 px-4">SKU</th>
                     <th className="py-2.5 px-4 text-center">Quantity</th>
@@ -357,22 +354,22 @@ export const ProductDetailPage: React.FC = () => {
                     <th className="py-2.5 px-4 text-right">Total Component Cost</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                <tbody className="divide-y divide-slate-100">
                   {bundle.components.map((c, i) => (
                     <tr key={i} className="hover:bg-slate-50/50">
-                      <td className="py-2.5 px-4 font-medium text-slate-900 dark:text-white">
+                      <td className="py-2.5 px-4 font-medium text-slate-900">
                         {c.componentProductName}
                       </td>
                       <td className="py-2.5 px-4 font-mono text-slate-500">
                         {c.sku}
                       </td>
-                      <td className="py-2.5 px-4 text-center font-bold text-primary-600">
+                      <td className="py-2.5 px-4 text-center font-bold text-blue-600">
                         × {c.quantity}
                       </td>
                       <td className="py-2.5 px-4 text-right text-slate-600">
                         {formatCurrency(c.unitCost, currencySymbol)}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-semibold text-slate-900 dark:text-white">
+                      <td className="py-2.5 px-4 text-right font-semibold text-slate-900">
                         {formatCurrency(c.quantity * c.unitCost, currencySymbol)}
                       </td>
                     </tr>
@@ -395,27 +392,27 @@ export const ProductDetailPage: React.FC = () => {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3 text-xs">
-            <div className="flex justify-between py-1.5 border-b border-slate-100 dark:border-slate-800">
+            <div className="flex justify-between py-1.5 border-b border-slate-100">
               <span className="text-slate-500">Maximum Retail Price (MRP)</span>
-              <span className="font-semibold text-slate-800 dark:text-slate-200">
+              <span className="font-semibold text-slate-800">
                 {product.mrp ? formatCurrency(product.mrp, currencySymbol) : 'Not specified'}
               </span>
             </div>
-            <div className="flex justify-between py-1.5 border-b border-slate-100 dark:border-slate-800">
+            <div className="flex justify-between py-1.5 border-b border-slate-100">
               <span className="text-slate-500">Wholesale / Trade Price</span>
-              <span className="font-semibold text-slate-800 dark:text-slate-200">
+              <span className="font-semibold text-slate-800">
                 {product.wholesalePrice ? formatCurrency(product.wholesalePrice, currencySymbol) : 'Standard Price'}
               </span>
             </div>
-            <div className="flex justify-between py-1.5 border-b border-slate-100 dark:border-slate-800">
+            <div className="flex justify-between py-1.5 border-b border-slate-100">
               <span className="text-slate-500">GST / Tax Rate</span>
-              <span className="font-semibold text-slate-800 dark:text-slate-200">
+              <span className="font-semibold text-slate-800">
                 {product.taxRate ? `${product.taxRate}%` : '0% (Exempt)'}
               </span>
             </div>
             <div className="flex justify-between py-1.5">
               <span className="text-slate-500">Default Catalog Discount</span>
-              <span className="font-semibold text-slate-800 dark:text-slate-200">
+              <span className="font-semibold text-slate-800">
                 {product.discount ? `${product.discount}%` : '0%'}
               </span>
             </div>
@@ -431,27 +428,27 @@ export const ProductDetailPage: React.FC = () => {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3 text-xs">
-            <div className="flex justify-between py-1.5 border-b border-slate-100 dark:border-slate-800">
+            <div className="flex justify-between py-1.5 border-b border-slate-100">
               <span className="text-slate-500">Tracking Method</span>
-              <span className="font-semibold capitalize text-slate-800 dark:text-slate-200">
+              <span className="font-semibold capitalize text-slate-800">
                 {product.trackingType ? `${product.trackingType} tracking` : 'Standard'}
               </span>
             </div>
-            <div className="flex justify-between py-1.5 border-b border-slate-100 dark:border-slate-800">
+            <div className="flex justify-between py-1.5 border-b border-slate-100">
               <span className="text-slate-500">Reorder Trigger Point</span>
-              <span className="font-semibold text-slate-800 dark:text-slate-200">
+              <span className="font-semibold text-slate-800">
                 {product.reorderPoint ? `${product.reorderPoint} ${product.unit}` : `${product.minimumStock} ${product.unit}`}
               </span>
             </div>
-            <div className="flex justify-between py-1.5 border-b border-slate-100 dark:border-slate-800">
+            <div className="flex justify-between py-1.5 border-b border-slate-100">
               <span className="text-slate-500">Standard Reorder Quantity</span>
-              <span className="font-semibold text-slate-800 dark:text-slate-200">
+              <span className="font-semibold text-slate-800">
                 {product.reorderQuantity ? `${product.reorderQuantity} ${product.unit}` : 'Variable'}
               </span>
             </div>
             <div className="flex justify-between py-1.5">
               <span className="text-slate-500">Supplier Lead Time</span>
-              <span className="font-semibold text-slate-800 dark:text-slate-200">
+              <span className="font-semibold text-slate-800">
                 {product.leadTimeDays ? `${product.leadTimeDays} Days` : 'Immediate'}
               </span>
             </div>
@@ -485,7 +482,7 @@ export const ProductDetailPage: React.FC = () => {
             <div className="overflow-x-auto">
               <table className="w-full text-xs text-left border-collapse">
                 <thead>
-                  <tr className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-700 text-slate-500 font-semibold uppercase tracking-wider text-[10px]">
+                  <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider text-[10px]">
                     <th className="py-2.5 px-4">Date & Time</th>
                     <th className="py-2.5 px-4">Movement Type</th>
                     <th className="py-2.5 px-4 text-center">Change</th>
@@ -494,14 +491,14 @@ export const ProductDetailPage: React.FC = () => {
                     <th className="py-2.5 px-4">Logged By</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                <tbody className="divide-y divide-slate-100">
                   {movements.map(mov => (
-                    <tr key={mov.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50">
-                      <td className="py-3 px-4 font-mono text-slate-600 dark:text-slate-400">
+                    <tr key={mov.id} className="hover:bg-slate-50/70">
+                      <td className="py-3 px-4 font-mono text-slate-600">
                         {formatDateTime(mov.createdAt)}
                       </td>
                       <td className="py-3 px-4">
-                        <span className="font-semibold text-slate-800 dark:text-slate-200 capitalize">
+                        <span className="font-semibold text-slate-800 capitalize">
                           {mov.type.replace('_', ' ')}
                         </span>
                       </td>
@@ -509,19 +506,19 @@ export const ProductDetailPage: React.FC = () => {
                         <span
                           className={`font-bold px-2 py-0.5 rounded text-xs ${
                             mov.quantityChange > 0
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-300'
-                              : 'bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/40 dark:border-rose-800 dark:text-rose-300'
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              : 'bg-rose-50 text-rose-700 border border-rose-200'
                           }`}
                         >
                           {mov.quantityChange > 0 ? `+${mov.quantityChange}` : mov.quantityChange}{' '}
                           {product.unit}
                         </span>
                       </td>
-                      <td className="py-3 px-4 text-center font-mono font-medium text-slate-700 dark:text-slate-300">
+                      <td className="py-3 px-4 text-center font-mono font-medium text-slate-700">
                         {mov.previousStock} → {mov.newStock}
                       </td>
-                      <td className="py-3 px-4 text-slate-600 dark:text-slate-400">{mov.reason || '-'}</td>
-                      <td className="py-3 px-4 text-slate-600 dark:text-slate-400">{mov.performedByUserName}</td>
+                      <td className="py-3 px-4 text-slate-600">{mov.reason || '-'}</td>
+                      <td className="py-3 px-4 text-slate-600">{mov.performedByUserName}</td>
                     </tr>
                   ))}
                 </tbody>

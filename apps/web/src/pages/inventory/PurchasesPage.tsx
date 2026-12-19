@@ -10,6 +10,9 @@ import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { Modal } from '../../components/ui/Modal';
 import { LoadingSpinner, EmptyState } from '../../components/ui/EmptyState';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { ErrorBanner } from '../../components/ui/ErrorBanner';
+import { TableContainer } from '../../components/ui/DataTable';
 import { formatCurrency, formatDate } from '@infinityhub/ui';
 import {
   ShoppingCart,
@@ -30,6 +33,7 @@ export const PurchasesPage: React.FC = () => {
 
   const [purchases, setPurchases] = useState<Purchase[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // View Details Modal
   const [selectedPurchase, setSelectedPurchase] = useState<Purchase | null>(null);
@@ -41,9 +45,12 @@ export const PurchasesPage: React.FC = () => {
   const loadPurchases = async () => {
     if (!tenant) return;
     setIsLoading(true);
+    setLoadError(null);
     try {
       const data = await purchaseService.getPurchases(tenant.id);
       setPurchases(data);
+    } catch (err: any) {
+      setLoadError(err?.message || 'Unable to load purchase orders');
     } finally {
       setIsLoading(false);
     }
@@ -84,56 +91,59 @@ export const PurchasesPage: React.FC = () => {
 
   if (isLoading) return <LoadingSpinner text="Loading purchase orders..." />;
 
+  if (loadError) {
+    return (
+      <ErrorBanner
+        title="Failed to load purchases"
+        message={loadError}
+        onRetry={loadPurchases}
+      />
+    );
+  }
+
   const canCreate = hasPermission('inventory.purchases.create');
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-[#0F172A] tracking-tight flex items-center gap-2">
-            <ShoppingCart className="w-5 h-5 text-blue-600" />
-            Purchases & Inward Orders
-          </h2>
-          <p className="text-xs text-[#64748B] mt-0.5">
-            Record wholesale supplier invoices and track goods received into inventory.
-          </p>
-        </div>
-
-        {canCreate && (
-          <Link to="/inventory/purchases/new">
-            <Button size="sm" icon={Plus}>
-              New Purchase
-            </Button>
-          </Link>
-        )}
-      </div>
+      <PageHeader
+        title="Purchases & Inward Orders"
+        subtitle="Record wholesale supplier invoices and track goods received into inventory."
+        icon={ShoppingCart}
+        actions={
+          canCreate ? (
+            <Link to="/inventory/purchases/new">
+              <Button size="sm" icon={Plus}>
+                New Purchase
+              </Button>
+            </Link>
+          ) : undefined
+        }
+      />
 
       {/* Purchases Table */}
-      <Card>
-        {purchases.length === 0 ? (
-          <EmptyState
-            icon={ShoppingCart}
-            title="No purchases recorded"
-            description="Create your first purchase order to replenish stock levels directly from suppliers."
-            actionLabel={canCreate ? 'New Purchase' : undefined}
-            onAction={() => (window.location.href = '/inventory/purchases/new')}
-          />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left border-collapse">
-              <thead>
-                <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-slate-500 font-semibold uppercase tracking-wider">
-                  <th className="py-3 px-4">Invoice / PO Number</th>
-                  <th className="py-3 px-4">Supplier</th>
-                  <th className="py-3 px-4">Purchase Date</th>
-                  <th className="py-3 px-4 text-center">Items Received</th>
-                  <th className="py-3 px-4 text-right">Total Invoice Value</th>
-                  <th className="py-3 px-4 text-center">Status</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
+      {purchases.length === 0 ? (
+        <EmptyState
+          icon={ShoppingCart}
+          title="No purchases recorded"
+          description="Create your first purchase order to replenish stock levels directly from suppliers."
+          actionLabel={canCreate ? 'New Purchase' : undefined}
+          onAction={() => (window.location.href = '/inventory/purchases/new')}
+        />
+      ) : (
+        <TableContainer>
+          <table className="w-full text-xs text-left border-collapse">
+            <thead>
+              <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11px] text-[#64748B] font-semibold uppercase tracking-wider">
+                <th className="py-3 px-4">Invoice / PO Number</th>
+                <th className="py-3 px-4">Supplier</th>
+                <th className="py-3 px-4">Purchase Date</th>
+                <th className="py-3 px-4 text-center">Items Received</th>
+                <th className="py-3 px-4 text-right">Total Invoice Value</th>
+                <th className="py-3 px-4 text-center">Status</th>
+                <th className="py-3 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#E2E8F0]">
                 {purchases.map(po => (
                   <tr key={po.id} className="hover:bg-slate-50/70 transition-colors">
                     <td className="py-3.5 px-4 font-mono font-semibold text-blue-600">
@@ -196,9 +206,8 @@ export const PurchasesPage: React.FC = () => {
                 ))}
               </tbody>
             </table>
-          </div>
-        )}
-      </Card>
+        </TableContainer>
+      )}
 
       {/* View Purchase Details Modal */}
       <Modal

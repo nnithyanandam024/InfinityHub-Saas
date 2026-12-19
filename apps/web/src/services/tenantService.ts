@@ -44,53 +44,47 @@ function normalizeBackendTenant(t: any): Tenant {
 
 export const tenantService = {
   async getTenants(): Promise<Tenant[]> {
-    try {
-      const list = await apiClient.admin.getTenants();
-      return list.map(normalizeBackendTenant);
-    } catch (err) {
-      if (!isNetworkOfflineError(err)) {
-        return mockStore.getTenants();
-      }
-      return mockStore.getTenants();
-    }
+    const list = await apiClient.admin.getTenants();
+    return list.map(normalizeBackendTenant);
   },
 
   async getTenantById(id: string): Promise<Tenant | null> {
     try {
       const storeData = await apiClient.inventory.getStoreData(id);
       if (storeData?.tenant) return normalizeBackendTenant(storeData.tenant);
+      return null;
     } catch {
-      // May be Super Admin (platform scope) querying tenant summary
-      try {
-        const adminTenant = await apiClient.admin.getTenantById(id);
-        if (adminTenant) return normalizeBackendTenant(adminTenant);
-      } catch {
-        // fallback below
-      }
+      const adminTenant = await apiClient.admin.getTenantById(id);
+      return adminTenant ? normalizeBackendTenant(adminTenant) : null;
     }
-    const tenant = mockStore.getTenant(id);
-    return tenant || null;
   },
 
   async updateTenantPlatformSettings(id: string, updates: Partial<Tenant>): Promise<Tenant> {
-    try {
-      if (updates.status) {
-        const res = await apiClient.admin.updateTenantStatus(id, updates.status);
-        try { mockStore.updateTenantPlatformSettings(id, updates); } catch {}
-        return res;
-      }
-    } catch (err) {
-      if (!isNetworkOfflineError(err)) throw err;
+    if (!updates.status) {
+      throw new Error('Only tenant status updates are supported via platform endpoint');
     }
-    return mockStore.updateTenantPlatformSettings(id, updates);
+    const res = await apiClient.admin.updateTenantStatus(id, updates.status);
+    return normalizeBackendTenant(res);
+  },
+
+  async toggleTenantModule(id: string, moduleId: string, enabled: boolean): Promise<Tenant> {
+    const res = await apiClient.admin.toggleModule(id, moduleId, enabled);
+    return normalizeBackendTenant(res);
   },
 
   async updateBusinessSettings(id: string, updates: Partial<Tenant>): Promise<Tenant> {
-    return mockStore.updateTenantBusinessSettings(id, updates);
+    const updated = await apiClient.inventory.updateSettings(id, {
+      name: updates.name,
+      email: updates.email,
+      phone: updates.phone,
+      address: updates.address,
+      settings: updates.settings as any
+    });
+    return normalizeBackendTenant(updated);
   },
 
   async updateTenant(id: string, updates: Partial<Tenant>): Promise<Tenant> {
-    return mockStore.updateTenantBusinessSettings(id, updates);
+    return this.updateBusinessSettings(id, updates);
   },
 
   async provisionTenant(payload: {
@@ -104,24 +98,19 @@ export const tenantService = {
     planName?: string;
     password?: string;
   }): Promise<Tenant> {
-    try {
-      const slug = payload.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-      const created = await apiClient.admin.provisionTenant({
-        name: payload.name,
-        slug,
-        applicationId: payload.applicationId,
-        applicationName: payload.applicationName || payload.applicationId,
-        planId: payload.planId,
-        ownerName: payload.ownerName,
-        email: payload.email,
-        phone: payload.phone,
-        ownerPassword: payload.password || 'password123'
-      });
-      return created;
-    } catch (err) {
-      if (!isNetworkOfflineError(err)) throw err;
-      return mockStore.provisionTenant(payload);
-    }
+    const slug = payload.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const created = await apiClient.admin.provisionTenant({
+      name: payload.name,
+      slug,
+      applicationId: payload.applicationId,
+      applicationName: payload.applicationName || payload.applicationId,
+      planId: payload.planId,
+      ownerName: payload.ownerName,
+      email: payload.email,
+      phone: payload.phone,
+      ownerPassword: payload.password || 'password123'
+    });
+    return normalizeBackendTenant(created);
   },
 
   async getAppBranding(tenantId: string) {

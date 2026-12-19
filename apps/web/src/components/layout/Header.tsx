@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { useTenant } from '../../context/TenantContext';
 import { useToast } from '../../context/ToastContext';
 import {
   Menu,
@@ -10,7 +11,7 @@ import {
   ShieldCheck,
   KeyRound
 } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { ChangePasswordModal } from '../auth/ChangePasswordModal';
 
 interface HeaderProps {
@@ -18,10 +19,34 @@ interface HeaderProps {
   title?: string;
 }
 
+const ROUTE_TITLES: Array<{ prefix: string; label: string }> = [
+  { prefix: '/dashboard', label: 'Store Overview' },
+  { prefix: '/inventory/products', label: 'Products Catalog' },
+  { prefix: '/inventory/categories', label: 'Categories' },
+  { prefix: '/inventory/stock', label: 'Stock & Ledger' },
+  { prefix: '/inventory/suppliers', label: 'Suppliers Directory' },
+  { prefix: '/inventory/purchases', label: 'Purchase Invoices' },
+  { prefix: '/inventory/reports', label: 'Valuation & Reports' },
+  { prefix: '/pos/terminal', label: 'POS Billing Terminal' },
+  { prefix: '/pos/invoices', label: 'Invoices & Receipts' },
+  { prefix: '/pos/shifts', label: 'Cash Shifts & Drawer' },
+  { prefix: '/pos/customers', label: 'Customer Khata' },
+  { prefix: '/restaurant/tables', label: 'Floor Plan & Tables' },
+  { prefix: '/restaurant/menu', label: 'Digital Menu & Dishes' },
+  { prefix: '/restaurant/kds', label: 'Kitchen Display (KDS)' },
+  { prefix: '/restaurant/recipes', label: 'Recipes & BOM' },
+  { prefix: '/restaurant/audit', label: 'Anti-Theft Audits' },
+  { prefix: '/restaurant/floor-settings', label: 'Floor & Tables Settings' },
+  { prefix: '/settings/business', label: 'Business Profile' },
+  { prefix: '/settings/users', label: 'Cashiers & Roles' }
+];
+
 export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, title }) => {
   const { user, role, hasPermission, logout } = useAuth();
+  const { tenant } = useTenant();
   const { showToast } = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [profileOpen, setProfileOpen] = useState(false);
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
@@ -63,17 +88,33 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, title }) => {
   };
   const roleLabel = roleDisplayNames[role] || role;
 
+  const matchedRoute = ROUTE_TITLES.find(r => location.pathname.startsWith(r.prefix));
+  const resolvedTitle = title || matchedRoute?.label || 'Workspace';
+
   return (
-    <header className="sticky top-0 z-30 h-16 bg-white border-b border-[#E2E8F0] px-4 lg:px-6 flex items-center justify-between shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
-      {/* Left side: Mobile menu toggle */}
-      <div className="flex items-center gap-3">
+    <header className="sticky top-0 z-30 h-16 shrink-0 bg-white border-b border-[#E2E8F0] px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+      {/* Left side: Mobile menu toggle + Active workspace breadcrumb */}
+      <div className="flex items-center gap-3 min-w-0">
         <button
           onClick={onToggleSidebar}
-          className="lg:hidden p-2 text-slate-600 hover:text-slate-900 rounded-lg hover:bg-slate-100 transition-colors"
+          className="lg:hidden p-2 text-slate-600 hover:text-slate-900 rounded-lg hover:bg-slate-100 transition-colors shrink-0"
           aria-label="Toggle menu"
         >
           <Menu className="w-5 h-5" />
         </button>
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 text-sm font-semibold text-[#0F172A] truncate">
+            {tenant?.name && (
+              <>
+                <span className="hidden sm:inline text-[#64748B] font-medium truncate max-w-[180px]">
+                  {tenant.name}
+                </span>
+                <span className="hidden sm:inline text-slate-300">/</span>
+              </>
+            )}
+            <span className="truncate">{resolvedTitle}</span>
+          </div>
+        </div>
       </div>
 
       {/* Right side: User Profile */}

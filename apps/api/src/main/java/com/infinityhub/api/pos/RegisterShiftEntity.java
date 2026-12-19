@@ -37,6 +37,15 @@ public class RegisterShiftEntity extends BaseTenantEntity {
     @Column(name = "card_sales", nullable = false, precision = 12, scale = 2)
     private BigDecimal cardSales = BigDecimal.ZERO;
 
+    @Column(name = "credit_khata_sales", nullable = false, precision = 12, scale = 2)
+    private BigDecimal creditKhataSales = BigDecimal.ZERO;
+
+    @Column(name = "cash_in", nullable = false, precision = 12, scale = 2)
+    private BigDecimal cashIn = BigDecimal.ZERO;
+
+    @Column(name = "cash_out", nullable = false, precision = 12, scale = 2)
+    private BigDecimal cashOut = BigDecimal.ZERO;
+
     @Column(name = "expected_cash_in_drawer", nullable = false, precision = 12, scale = 2)
     private BigDecimal expectedCashInDrawer = BigDecimal.ZERO;
 
@@ -48,6 +57,15 @@ public class RegisterShiftEntity extends BaseTenantEntity {
 
     @Column(name = "total_transactions", nullable = false)
     private Integer totalTransactions = 0;
+
+    @Column(name = "void_count", nullable = false)
+    private Integer voidCount = 0;
+
+    @Column(name = "no_sale_drawer_pop_count", nullable = false)
+    private Integer noSaleDrawerPopCount = 0;
+
+    @Column(name = "closed_by", length = 120)
+    private String closedBy;
 
     @Column(columnDefinition = "TEXT")
     private String notes;
@@ -76,6 +94,12 @@ public class RegisterShiftEntity extends BaseTenantEntity {
     public void setUpiSales(BigDecimal upiSales) { this.upiSales = upiSales; }
     public BigDecimal getCardSales() { return cardSales; }
     public void setCardSales(BigDecimal cardSales) { this.cardSales = cardSales; }
+    public BigDecimal getCreditKhataSales() { return creditKhataSales; }
+    public void setCreditKhataSales(BigDecimal creditKhataSales) { this.creditKhataSales = creditKhataSales; }
+    public BigDecimal getCashIn() { return cashIn; }
+    public void setCashIn(BigDecimal cashIn) { this.cashIn = cashIn; }
+    public BigDecimal getCashOut() { return cashOut; }
+    public void setCashOut(BigDecimal cashOut) { this.cashOut = cashOut; }
     public BigDecimal getExpectedCashInDrawer() { return expectedCashInDrawer; }
     public void setExpectedCashInDrawer(BigDecimal expectedCashInDrawer) { this.expectedCashInDrawer = expectedCashInDrawer; }
     public BigDecimal getActualCashCounted() { return actualCashCounted; }
@@ -84,6 +108,12 @@ public class RegisterShiftEntity extends BaseTenantEntity {
     public void setCashVariance(BigDecimal cashVariance) { this.cashVariance = cashVariance; }
     public Integer getTotalTransactions() { return totalTransactions; }
     public void setTotalTransactions(Integer totalTransactions) { this.totalTransactions = totalTransactions; }
+    public Integer getVoidCount() { return voidCount; }
+    public void setVoidCount(Integer voidCount) { this.voidCount = voidCount; }
+    public Integer getNoSaleDrawerPopCount() { return noSaleDrawerPopCount; }
+    public void setNoSaleDrawerPopCount(Integer noSaleDrawerPopCount) { this.noSaleDrawerPopCount = noSaleDrawerPopCount; }
+    public String getClosedBy() { return closedBy; }
+    public void setClosedBy(String closedBy) { this.closedBy = closedBy; }
     public String getNotes() { return notes; }
     public void setNotes(String notes) { this.notes = notes; }
     public Instant getStartTime() { return startTime; }

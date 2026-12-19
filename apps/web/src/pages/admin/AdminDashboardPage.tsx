@@ -3,6 +3,11 @@ import { tenantService } from '../../services/tenantService';
 import { Tenant } from '@infinityhub/types';
 import { Button } from '../../components/ui/Button';
 import { LoadingSpinner } from '../../components/ui/EmptyState';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { StatCard } from '../../components/ui/StatCard';
+import { TableContainer } from '../../components/ui/DataTable';
+import { Badge } from '../../components/ui/Badge';
+import { ErrorBanner } from '../../components/ui/ErrorBanner';
 import {
   Building2,
   Boxes,
@@ -19,15 +24,33 @@ import { ProvisionTenantModal } from '../platform/ProvisionTenantModal';
 export const AdminDashboardPage: React.FC = () => {
   const [tenants, setTenants] = useState<Tenant[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isProvisionOpen, setIsProvisionOpen] = useState(false);
 
-  useEffect(() => {
+  const loadOverview = () => {
+    setIsLoading(true);
+    setLoadError(null);
     tenantService.getTenants()
       .then(t => setTenants(t))
+      .catch((err: any) => setLoadError(err?.message || 'Unable to connect to Platform Console'))
       .finally(() => setIsLoading(false));
+  };
+
+  useEffect(() => {
+    loadOverview();
   }, []);
 
   if (isLoading) return <LoadingSpinner text="Connecting to Platform Console..." />;
+
+  if (loadError) {
+    return (
+      <ErrorBanner
+        title="Failed to load platform metrics"
+        message={loadError}
+        onRetry={loadOverview}
+      />
+    );
+  }
 
   const activeTenants = tenants.filter(t => t.status === 'active');
   const trialTenants = tenants.filter(t => t.status === 'trial');
@@ -51,82 +74,75 @@ export const AdminDashboardPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Top Platform Overview Hero */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white border border-[#E2E8F0] p-6 rounded-[14px] shadow-2xs">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-            <h2 className="text-xl font-bold text-[#0F172A] tracking-tight font-display">
-              Super Admin Platform Console
-            </h2>
-          </div>
-          <p className="text-xs text-slate-500 leading-relaxed">
-            Multi-Product SaaS Platform managing customer tenant provisioning, product subscriptions, and infrastructure telemetry.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <Button
-            size="sm"
-            variant="outline"
-            icon={Plus}
-            onClick={() => setIsProvisionOpen(true)}
-          >
-            Provision Store
-          </Button>
-          <Link to="/admin/tenants">
-            <Button size="sm" variant="primary" icon={Building2} className="shadow-xs">
-              Tenants Directory
+      <PageHeader
+        title="Super Admin Platform Console"
+        subtitle="Multi-Product SaaS Platform managing customer tenant provisioning, product subscriptions, and infrastructure telemetry."
+        icon={ShieldCheck}
+        badge={<Badge variant="success" size="sm">Live Cluster</Badge>}
+        actions={
+          <>
+            <Button
+              size="sm"
+              variant="outline"
+              icon={Plus}
+              onClick={() => setIsProvisionOpen(true)}
+            >
+              Provision Store
             </Button>
-          </Link>
-        </div>
-      </div>
+            <Link to="/admin/tenants">
+              <Button size="sm" variant="primary" icon={Building2}>
+                Tenants Directory
+              </Button>
+            </Link>
+          </>
+        }
+      />
 
       {/* Metrics Row */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white border border-[#E2E8F0] p-5 rounded-[14px] shadow-2xs">
-          <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block mb-1">
-            Total Tenants
-          </span>
-          <div className="text-2xl font-bold text-[#0F172A] tracking-tight">{tenants.length}</div>
-          <span className="text-xs text-emerald-600 font-medium mt-1 flex items-center gap-1">
-            <Activity className="w-3.5 h-3.5" /> Isolated business stores
-          </span>
-        </div>
+        <StatCard
+          title="Total Tenants"
+          value={tenants.length}
+          subtext="Isolated business stores"
+          icon={Building2}
+          iconBg="bg-blue-50"
+          iconColor="text-blue-600"
+        />
 
-        <div className="bg-white border border-[#E2E8F0] p-5 rounded-[14px] shadow-2xs">
-          <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block mb-1">
-            Active Subscriptions
-          </span>
-          <div className="text-2xl font-bold text-emerald-600 tracking-tight">{activeTenants.length}</div>
-          <span className="text-xs text-slate-500 mt-1 block">Recurring paid enterprise accounts</span>
-        </div>
+        <StatCard
+          title="Active Subscriptions"
+          value={activeTenants.length}
+          subtext="Recurring paid enterprise accounts"
+          icon={CheckCircle2}
+          iconBg="bg-emerald-50"
+          iconColor="text-emerald-600"
+        />
 
-        <div className="bg-white border border-[#E2E8F0] p-5 rounded-[14px] shadow-2xs">
-          <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block mb-1">
-            Trial Accounts
-          </span>
-          <div className="text-2xl font-bold text-amber-600 tracking-tight">{trialTenants.length}</div>
-          <span className="text-xs text-slate-500 mt-1 block">Starter tier active evaluation</span>
-        </div>
+        <StatCard
+          title="Trial Accounts"
+          value={trialTenants.length}
+          subtext="Starter tier active evaluation"
+          icon={Activity}
+          iconBg="bg-amber-50"
+          iconColor="text-amber-600"
+        />
 
-        <div className="bg-white border border-[#E2E8F0] p-5 rounded-[14px] shadow-2xs">
-          <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block mb-1">
-            SaaS Applications
-          </span>
-          <div className="text-2xl font-bold text-blue-600 tracking-tight flex items-center gap-1.5">
-            5 Separate Products
-          </div>
-          <span className="text-xs text-slate-500 mt-1 block">Inventory, POS, Restaurant, HR, Cal</span>
-        </div>
+        <StatCard
+          title="SaaS Applications"
+          value="5 Suites"
+          subtext="Inventory, POS, Restaurant, HR, Cal"
+          icon={Layers}
+          iconBg="bg-sky-50"
+          iconColor="text-sky-600"
+        />
       </div>
 
       {/* Tenants Table Preview */}
-      <div className="bg-white border border-[#E2E8F0] rounded-[14px] shadow-2xs overflow-hidden">
+      <TableContainer>
         <div className="p-5 border-b border-[#E2E8F0] flex items-center justify-between">
           <div>
             <h3 className="text-sm font-bold text-[#0F172A]">Registered Customer Workspaces</h3>
-            <p className="text-xs text-slate-500 mt-0.5">Purchased business application and quota usage breakdown</p>
+            <p className="text-xs text-[#64748B] mt-0.5">Purchased business application and quota usage breakdown</p>
           </div>
           <Link to="/admin/tenants" className="text-xs text-blue-600 hover:text-blue-700 font-semibold flex items-center gap-1">
             View All Tenants <ArrowUpRight className="w-3.5 h-3.5" />
@@ -136,7 +152,7 @@ export const AdminDashboardPage: React.FC = () => {
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left border-collapse">
             <thead>
-              <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-slate-500 uppercase font-semibold">
+              <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11px] text-[#64748B] uppercase font-semibold tracking-wider">
                 <th className="py-3 px-4">Business Workspace</th>
                 <th className="py-3 px-4">Subscribed SaaS Product</th>
                 <th className="py-3 px-4">Plan Tier</th>
@@ -193,7 +209,7 @@ export const AdminDashboardPage: React.FC = () => {
             </tbody>
           </table>
         </div>
-      </div>
+      </TableContainer>
 
       {/* Provision Wizard Modal */}
       <ProvisionTenantModal

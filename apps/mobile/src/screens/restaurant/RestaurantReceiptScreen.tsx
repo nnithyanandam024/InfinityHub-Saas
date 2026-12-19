@@ -256,7 +256,7 @@ const styles = StyleSheet.create({
   },
   storeGst: {
     fontSize: 10,
-    color: '#94A3B8',
+    color: theme.colors.muted,
     marginTop: 1
   },
   billType: {

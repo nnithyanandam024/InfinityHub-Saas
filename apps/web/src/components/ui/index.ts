@@ -6,3 +6,6 @@ export * from './Select';
 export * from './Modal';
 export * from './StatCard';
 export * from './EmptyState';
+export * from './PageHeader';
+export * from './DataTable';
+export * from './ErrorBanner';

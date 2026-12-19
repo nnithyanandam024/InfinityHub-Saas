@@ -2,7 +2,10 @@ package com.infinityhub.api.pos;
 
 import com.infinityhub.api.inventory.CategoryRepository;
 import com.infinityhub.api.inventory.InventoryService;
+import com.infinityhub.api.platform.TenantEntity;
+import com.infinityhub.api.platform.TenantRepository;
 import com.infinityhub.api.security.AuthenticatedPrincipal;
+import com.infinityhub.api.security.TenantContext;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -20,24 +23,24 @@ public class PosController {
 
     private final PosCheckoutService checkoutService;
     private final RegisterShiftRepository shiftRepository;
-    private final InvoiceRepository invoiceRepository;
     private final PosOrderRepository orderRepository;
     private final InventoryService inventoryService;
     private final CategoryRepository categoryRepository;
+    private final TenantRepository tenantRepository;
 
     public PosController(
             PosCheckoutService checkoutService,
             RegisterShiftRepository shiftRepository,
-            InvoiceRepository invoiceRepository,
             PosOrderRepository orderRepository,
             InventoryService inventoryService,
-            CategoryRepository categoryRepository) {
+            CategoryRepository categoryRepository,
+            TenantRepository tenantRepository) {
         this.checkoutService = checkoutService;
         this.shiftRepository = shiftRepository;
-        this.invoiceRepository = invoiceRepository;
         this.orderRepository = orderRepository;
         this.inventoryService = inventoryService;
         this.categoryRepository = categoryRepository;
+        this.tenantRepository = tenantRepository;
     }
 
     public record VoidInvoiceRequest(String reason) {}
@@ -45,11 +48,15 @@ public class PosController {
     @GetMapping("/init")
     @Transactional(readOnly = true)
     public Map<String, Object> initPos() {
+        String tenantId = TenantContext.requireTenantId();
+        TenantEntity tenant = tenantRepository.findById(tenantId).orElse(null);
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("products", inventoryService.listProducts());
         response.put("categories", categoryRepository.findAll());
         response.put("currentShift", shiftRepository.findFirstByStatusOrderByStartTimeDesc("open").orElse(null));
-        response.put("recentInvoices", invoiceRepository.findAllByOrderByIssuedAtDesc());
+        response.put("recentInvoices", checkoutService.listInvoiceViews(null));
+        response.put("customers", checkoutService.listCustomers());
+        response.put("taxConfig", checkoutService.buildTaxConfig(tenant));
         return response;
     }
 
@@ -68,8 +75,23 @@ public class PosController {
 
     @GetMapping("/invoices")
     @Transactional(readOnly = true)
-    public List<InvoiceEntity> listInvoices() {
-        return invoiceRepository.findAllByOrderByIssuedAtDesc();
+    public List<Map<String, Object>> listInvoices(@RequestParam(required = false) String search) {
+        return checkoutService.listInvoiceViews(search);
+    }
+
+    @GetMapping("/invoices/{id}")
+    @Transactional(readOnly = true)
+    public Map<String, Object> getInvoice(@PathVariable String id) {
+        return checkoutService.getInvoiceView(id);
+    }
+
+    @PostMapping("/invoices/{id}/return")
+    @PreAuthorize("hasAnyRole('TENANT_OWNER', 'MANAGER')")
+    public Map<String, Object> processReturn(
+            @PathVariable String id,
+            @RequestBody PosCheckoutService.ProcessReturnRequest request,
+            @AuthenticationPrincipal AuthenticatedPrincipal principal) {
+        return checkoutService.processReturn(id, request, principal);
     }
 
     @PostMapping("/invoices/{id}/void")
@@ -102,8 +124,34 @@ public class PosController {
         return Map.of("shift", checkoutService.openShift(request, principal));
     }
 
+    @PostMapping("/shifts/movement")
+    public Map<String, Object> recordDrawerMovement(
+            @RequestBody PosCheckoutService.DrawerMovementRequest request,
+            @AuthenticationPrincipal AuthenticatedPrincipal principal) {
+        return checkoutService.recordDrawerMovement(request, principal);
+    }
+
     @PostMapping("/shifts/close")
     public Map<String, Object> closeShift(@RequestBody PosCheckoutService.CloseShiftRequest request) {
         return Map.of("shift", checkoutService.closeShift(request.shiftId(), request));
+    }
+
+    @GetMapping("/customers")
+    @Transactional(readOnly = true)
+    public List<PosCustomerEntity> listCustomers() {
+        return checkoutService.listCustomers();
+    }
+
+    @PostMapping("/customers")
+    @ResponseStatus(HttpStatus.CREATED)
+    public PosCustomerEntity createCustomer(@RequestBody PosCheckoutService.CreateCustomerRequest request) {
+        return checkoutService.createCustomer(request);
+    }
+
+    @PostMapping("/customers/{id}/payment")
+    public Map<String, Object> recordCustomerPayment(
+            @PathVariable String id,
+            @RequestBody PosCheckoutService.CustomerPaymentRequest request) {
+        return checkoutService.recordCustomerPayment(id, request);
     }
 }

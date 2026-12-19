@@ -4,6 +4,9 @@ import { Tenant } from '@infinityhub/types';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { LoadingSpinner } from '../../components/ui/EmptyState';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { TableContainer } from '../../components/ui/DataTable';
+import { ErrorBanner } from '../../components/ui/ErrorBanner';
 import { Building2, Search, Plus, ShieldCheck, Lock, Sliders, ExternalLink, Filter } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useToast } from '../../context/ToastContext';
@@ -13,13 +16,17 @@ export const AdminTenantsPage: React.FC = () => {
   const [search, setSearch] = useState('');
   const [selectedAppFilter, setSelectedAppFilter] = useState<string>('all');
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const { showToast } = useToast();
 
   const loadTenants = async () => {
     setIsLoading(true);
+    setLoadError(null);
     try {
       const list = await tenantService.getTenants();
       setTenants(list);
+    } catch (err: any) {
+      setLoadError(err?.message || 'Unable to load tenants directory');
     } finally {
       setIsLoading(false);
     }
@@ -31,9 +38,13 @@ export const AdminTenantsPage: React.FC = () => {
 
   const toggleTenantStatus = async (tenant: Tenant) => {
     const newStatus = tenant.status === 'active' ? 'suspended' : 'active';
-    await tenantService.updateTenantPlatformSettings(tenant.id, { status: newStatus as any });
-    showToast(`Tenant ${tenant.name} status updated to ${newStatus}`, 'info');
-    loadTenants();
+    try {
+      await tenantService.updateTenantPlatformSettings(tenant.id, { status: newStatus as any });
+      showToast(`Tenant ${tenant.name} status updated to ${newStatus}`, 'info');
+      loadTenants();
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to update tenant status', 'error');
+    }
   };
 
   const filtered = tenants.filter(t => {
@@ -50,6 +61,16 @@ export const AdminTenantsPage: React.FC = () => {
   });
 
   if (isLoading) return <LoadingSpinner text="Loading platform tenants registry..." />;
+
+  if (loadError) {
+    return (
+      <ErrorBanner
+        title="Failed to load tenants directory"
+        message={loadError}
+        onRetry={loadTenants}
+      />
+    );
+  }
 
   const getAppBadge = (appId: string, appName?: string) => {
     switch (appId) {
@@ -68,23 +89,18 @@ export const AdminTenantsPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-[#0F172A] tracking-tight flex items-center gap-2 font-display">
-            <Building2 className="w-5 h-5 text-blue-600" />
-            Customers & Applications Directory
-          </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Platform account provisioning, assigned standalone applications, and subscription quota telemetry.
-          </p>
-        </div>
-
-        <Link to="/platform">
-          <Button size="sm" icon={Plus} className="shadow-xs">
-            Provision New Customer
-          </Button>
-        </Link>
-      </div>
+      <PageHeader
+        title="Customers & Applications Directory"
+        subtitle="Platform account provisioning, assigned standalone applications, and subscription quota telemetry."
+        icon={Building2}
+        actions={
+          <Link to="/platform">
+            <Button size="sm" icon={Plus}>
+              Provision New Customer
+            </Button>
+          </Link>
+        }
+      />
 
       {/* Filter and Search Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -157,11 +173,10 @@ export const AdminTenantsPage: React.FC = () => {
       </div>
 
       {/* Customer Registry Table */}
-      <div className="bg-white border border-[#E2E8F0] rounded-[14px] shadow-2xs overflow-hidden">
-        <div className="overflow-x-auto">
+      <TableContainer>
           <table className="w-full text-xs text-left border-collapse">
             <thead>
-              <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-slate-500 uppercase font-semibold">
+              <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11px] text-[#64748B] uppercase font-semibold tracking-wider">
                 <th className="py-3 px-4">Customer / Workspace</th>
                 <th className="py-3 px-4">Purchased Application</th>
                 <th className="py-3 px-4">Account Owner</th>
@@ -245,8 +260,7 @@ export const AdminTenantsPage: React.FC = () => {
               })}
             </tbody>
           </table>
-        </div>
-      </div>
+      </TableContainer>
     </div>
   );
 };

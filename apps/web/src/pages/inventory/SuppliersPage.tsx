@@ -13,6 +13,9 @@ import { Input } from '../../components/ui/Input';
 import { Modal } from '../../components/ui/Modal';
 import { Badge } from '../../components/ui/Badge';
 import { LoadingSpinner, EmptyState } from '../../components/ui/EmptyState';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { ErrorBanner } from '../../components/ui/ErrorBanner';
+import { TableContainer } from '../../components/ui/DataTable';
 import { Truck, Plus, Phone, Mail, Building, Edit2, Trash2 } from 'lucide-react';
 
 export const SuppliersPage: React.FC = () => {
@@ -22,6 +25,7 @@ export const SuppliersPage: React.FC = () => {
 
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -65,9 +69,12 @@ export const SuppliersPage: React.FC = () => {
   const loadSuppliers = async () => {
     if (!tenant) return;
     setIsLoading(true);
+    setLoadError(null);
     try {
       const sups = await supplierService.getSuppliers(tenant.id);
       setSuppliers(sups);
+    } catch (err: any) {
+      setLoadError(err?.message || 'Unable to load suppliers');
     } finally {
       setIsLoading(false);
     }
@@ -163,54 +170,57 @@ export const SuppliersPage: React.FC = () => {
 
   if (isLoading) return <LoadingSpinner text="Loading supplier vendors..." />;
 
+  if (loadError) {
+    return (
+      <ErrorBanner
+        title="Failed to load suppliers"
+        message={loadError}
+        onRetry={loadSuppliers}
+      />
+    );
+  }
+
   const canManage = hasPermission('inventory.suppliers.manage');
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-[#0F172A] tracking-tight flex items-center gap-2">
-            <Truck className="w-5 h-5 text-blue-600" />
-            Suppliers & Vendors
-          </h2>
-          <p className="text-xs text-[#64748B] mt-0.5">
-            Manage distributor contacts, wholesale terms, and purchase billing references.
-          </p>
-        </div>
-
-        {canManage && (
-          <Button size="sm" icon={Plus} onClick={() => setIsAddModalOpen(true)}>
-            Add Supplier
-          </Button>
-        )}
-      </div>
+      <PageHeader
+        title="Suppliers & Vendors"
+        subtitle="Manage distributor contacts, wholesale terms, and purchase billing references."
+        icon={Truck}
+        actions={
+          canManage ? (
+            <Button size="sm" icon={Plus} onClick={() => setIsAddModalOpen(true)}>
+              Add Supplier
+            </Button>
+          ) : undefined
+        }
+      />
 
       {/* Suppliers Table */}
-      <Card>
-        {suppliers.length === 0 ? (
-          <EmptyState
-            icon={Truck}
-            title="No suppliers registered"
-            description="Suppliers provide goods for purchase orders and inventory replenishments."
-            actionLabel={canManage ? 'Add Supplier' : undefined}
-            onAction={() => setIsAddModalOpen(true)}
-          />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left border-collapse">
-              <thead>
-                <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-slate-500 font-semibold uppercase tracking-wider">
-                  <th className="py-3 px-4">Supplier / Vendor</th>
-                  <th className="py-3 px-4">Contact Person</th>
-                  <th className="py-3 px-4">Phone Number</th>
-                  <th className="py-3 px-4">Email</th>
-                  <th className="py-3 px-4">Tax / GST Number</th>
-                  <th className="py-3 px-4 text-center">Status</th>
-                  {canManage && <th className="py-3 px-4 text-right">Actions</th>}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
+      {suppliers.length === 0 ? (
+        <EmptyState
+          icon={Truck}
+          title="No suppliers registered"
+          description="Suppliers provide goods for purchase orders and inventory replenishments."
+          actionLabel={canManage ? 'Add Supplier' : undefined}
+          onAction={() => setIsAddModalOpen(true)}
+        />
+      ) : (
+        <TableContainer>
+          <table className="w-full text-xs text-left border-collapse">
+            <thead>
+              <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11px] text-[#64748B] font-semibold uppercase tracking-wider">
+                <th className="py-3 px-4">Supplier / Vendor</th>
+                <th className="py-3 px-4">Contact Person</th>
+                <th className="py-3 px-4">Phone Number</th>
+                <th className="py-3 px-4">Email</th>
+                <th className="py-3 px-4">Tax / GST Number</th>
+                <th className="py-3 px-4 text-center">Status</th>
+                {canManage && <th className="py-3 px-4 text-right">Actions</th>}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#E2E8F0]">
                 {suppliers.map(sup => (
                   <tr key={sup.id} className="hover:bg-slate-50/70 transition-colors">
                     <td className="py-3.5 px-4 font-semibold text-slate-900">
@@ -268,9 +278,8 @@ export const SuppliersPage: React.FC = () => {
                 ))}
               </tbody>
             </table>
-          </div>
-        )}
-      </Card>
+        </TableContainer>
+      )}
 
       {/* Add Supplier Modal */}
       <Modal

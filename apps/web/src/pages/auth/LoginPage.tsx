@@ -29,6 +29,7 @@ export const LoginPage: React.FC = () => {
   const [rememberMe, setRememberMe] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const [isQuickAccountsOpen, setIsQuickAccountsOpen] = useState(true);
+  const [suspendedMessage, setSuspendedMessage] = useState<string | null>(null);
   const { login } = useAuth();
   const { setTenantId } = useTenant();
   const { showToast } = useToast();
@@ -83,13 +84,19 @@ export const LoginPage: React.FC = () => {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
+    setSuspendedMessage(null);
     try {
       await login(email, password);
       const currentUser = await authService.getCurrentUser();
       showToast('Welcome back to InfinityHub!', 'success');
       await resolveWorkspaceRoute(email, currentUser?.role);
     } catch (err: any) {
-      showToast(err.message || 'Login failed', 'error');
+      const msg = String(err?.message || 'Login failed');
+      if (/suspended|canceled|locked|423/i.test(msg)) {
+        setSuspendedMessage(msg);
+      } else {
+        showToast(msg, 'error');
+      }
     } finally {
       setIsLoading(false);
     }
@@ -99,12 +106,18 @@ export const LoginPage: React.FC = () => {
     setEmail(targetEmail);
     setPassword('password123');
     setIsLoading(true);
+    setSuspendedMessage(null);
     try {
       await login(targetEmail, 'password123', role);
       showToast(`Signed in as ${targetEmail}`, 'success');
       await resolveWorkspaceRoute(targetEmail, role);
     } catch (err: any) {
-      showToast(err.message || 'Login failed', 'error');
+      const msg = String(err?.message || 'Login failed');
+      if (/suspended|canceled|locked|423/i.test(msg)) {
+        setSuspendedMessage(msg);
+      } else {
+        showToast(msg, 'error');
+      }
     } finally {
       setIsLoading(false);
     }
@@ -221,6 +234,17 @@ export const LoginPage: React.FC = () => {
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
+
+          {suspendedMessage && (
+            <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 space-y-1.5">
+              <div className="text-xs font-bold uppercase tracking-wider text-rose-700">
+                Workspace Suspended
+              </div>
+              <p className="text-xs text-rose-800 leading-relaxed">
+                {suspendedMessage || 'Your store subscription is suspended. Please contact platform support.'}
+              </p>
+            </div>
+          )}
 
           {/* Login Form */}
           <form onSubmit={handleLogin} className="space-y-4">

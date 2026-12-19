@@ -223,7 +223,7 @@ export const RestaurantOrderScreen: React.FC<{ navigation: any }> = ({ navigatio
       <AppHeader
         navigation={navigation}
         title={selectedTable ? `Table ${selectedTable.tableNumber}` : 'Captain Order Pad'}
-        subtitleBadge={selectedTable ? `${selectedTable.guestCount || selectedTable.capacity} Guests · ${selectedTable.status.toUpperCase()}` : 'Tap to Choose Table'}
+        subtitleBadge={selectedTable ? `Demo Preview · ${selectedTable.guestCount || selectedTable.capacity} Guests · ${selectedTable.status.toUpperCase()}` : 'Demo Preview · Tap to Choose Table'}
         icon="utensils"
         onBadgePress={() => setIsTablePickerOpen(true)}
         rightAction={

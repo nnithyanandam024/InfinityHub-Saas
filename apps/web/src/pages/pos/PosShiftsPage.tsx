@@ -1,8 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { useTenant } from '../../context/TenantContext';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 import { posService } from '../../services/posService';
 import { ManagerPinModal } from '../../components/pos/ManagerPinModal';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { Button } from '../../components/ui/Button';
+import { Badge } from '../../components/ui/Badge';
+import { ErrorBanner } from '../../components/ui/ErrorBanner';
+import { TableContainer } from '../../components/ui/DataTable';
 import {
   Banknote,
   Clock,
@@ -19,9 +25,11 @@ import type { RegisterShift } from '@infinityhub/types';
 export const PosShiftsPage: React.FC = () => {
   const { tenant } = useTenant();
   const { user } = useAuth();
+  const { showToast } = useToast();
   const [currentShift, setCurrentShift] = useState<RegisterShift | null>(null);
   const [shifts, setShifts] = useState<RegisterShift[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // Modals
   const [isOpenShiftModalOpen, setIsOpenShiftModalOpen] = useState(false);
@@ -42,13 +50,14 @@ export const PosShiftsPage: React.FC = () => {
   const loadShifts = async () => {
     if (!tenant) return;
     setIsLoading(true);
+    setLoadError(null);
     try {
       const active = await posService.getCurrentShift(tenant.id);
       setCurrentShift(active);
       const history = await posService.getShifts(tenant.id);
       setShifts(history);
-    } catch (err) {
-      console.error('Failed to load shifts:', err);
+    } catch (err: any) {
+      setLoadError(err?.message || 'Unable to load shift register data');
     } finally {
       setIsLoading(false);
     }
@@ -78,9 +87,10 @@ export const PosShiftsPage: React.FC = () => {
       });
       setCurrentShift(shift);
       setIsOpenShiftModalOpen(false);
+      showToast('Register shift opened', 'success');
       loadShifts();
     } catch (err: any) {
-      alert(err.message || 'Failed to open shift');
+      showToast(err?.message || 'Failed to open shift', 'error');
     }
   };
 
@@ -95,9 +105,10 @@ export const PosShiftsPage: React.FC = () => {
         cashierName: user?.name || 'Cashier'
       });
       setIsCashMovementModalOpen(false);
+      showToast(`Recorded ${movementType === 'cash_in' ? 'cash in' : 'cash out'} drawer movement`, 'success');
       loadShifts();
     } catch (err: any) {
-      alert(err.message || 'Failed to record movement');
+      showToast(err?.message || 'Failed to record movement', 'error');
     }
   };
 
@@ -116,10 +127,10 @@ export const PosShiftsPage: React.FC = () => {
         managerApprovedBy: pinData.managerName,
         cashierName: user?.name || 'Cashier'
       });
-      alert('Cash drawer opened without sale. Action recorded in immutable audit log.');
+      showToast('Cash drawer opened without sale. Action logged.', 'info');
       loadShifts();
     } catch (err: any) {
-      alert(err.message || 'Failed to open drawer');
+      showToast(err?.message || 'Failed to open drawer', 'error');
     }
   };
 
@@ -132,75 +143,74 @@ export const PosShiftsPage: React.FC = () => {
         closedBy: user?.name || 'Store Manager',
         notes: closeShiftNotes
       });
-      alert(`Shift closed successfully! Variance: ₹${closed.cashVariance}`);
+      showToast(`Shift closed. Cash variance: ₹${closed.cashVariance}`, 'success');
       setCurrentShift(null);
       setIsCloseShiftModalOpen(false);
       loadShifts();
     } catch (err: any) {
-      alert(err.message || 'Failed to close shift');
+      showToast(err?.message || 'Failed to close shift', 'error');
     }
   };
 
   return (
     <div className="space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 font-display">
-            Cash Drawer & Register Shifts
-          </h1>
-          <p className="text-xs text-slate-500">
-            Float management, X-Report live readings, and end-of-day Z-Report register reconciliation
-          </p>
-        </div>
-
-        <div>
-          {!currentShift ? (
-            <button
-              onClick={() => setIsOpenShiftModalOpen(true)}
-              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-xs transition-colors cursor-pointer"
-            >
+      <PageHeader
+        title="Cash Drawer & Register Shifts"
+        subtitle="Float management, X-Report live readings, and end-of-day Z-Report register reconciliation"
+        icon={Banknote}
+        actions={
+          !currentShift ? (
+            <Button size="sm" variant="primary" onClick={() => setIsOpenShiftModalOpen(true)}>
               Open New Register Shift
-            </button>
+            </Button>
           ) : (
-            <div className="flex items-center gap-2">
-              <button
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                icon={Unlock}
                 onClick={handleTriggerNoSalePop}
-                className="px-3 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors cursor-pointer flex items-center gap-1.5"
               >
-                <Unlock className="w-3.5 h-3.5 text-slate-500" />
-                <span>Open Drawer (No-Sale)</span>
-              </button>
-              <button
+                Open Drawer (No-Sale)
+              </Button>
+              <Button
+                size="sm"
+                variant="danger"
                 onClick={() => {
                   setActualCashCounted(String(currentShift.expectedCashInDrawer));
                   setIsCloseShiftModalOpen(true);
                 }}
-                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl shadow-xs transition-colors cursor-pointer"
               >
                 Close Shift (Z-Report)
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
+              </Button>
+            </>
+          )
+        }
+      />
+
+      {loadError && (
+        <ErrorBanner
+          compact
+          title="Failed to load register shifts"
+          message={loadError}
+          onRetry={loadShifts}
+        />
+      )}
 
       {/* ACTIVE SHIFT SUMMARY CARD */}
       {currentShift ? (
-        <div className="p-6 bg-white rounded-2xl border border-slate-200 shadow-2xs space-y-6">
+        <div className="p-6 bg-white rounded-xl border border-[#E2E8F0] shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-100 gap-2">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
-                <Banknote className="w-6 h-6" />
+              <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center">
+                <Banknote className="w-5 h-5" />
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h3 className="text-sm font-bold text-slate-900 font-display">
+                  <h3 className="text-sm font-bold text-[#0F172A] font-display">
                     Active Register Shift ({currentShift.registerId})
                   </h3>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-100 text-emerald-800">
-                    Live
-                  </span>
+                  <Badge variant="success" size="sm">Live</Badge>
                 </div>
                 <div className="text-xs text-slate-500">
                   Cashier: <span className="font-semibold text-slate-800">{currentShift.cashierName}</span> · Started at {new Date(currentShift.startTime).toLocaleTimeString()}
@@ -278,62 +288,58 @@ export const PosShiftsPage: React.FC = () => {
           </div>
         </div>
       ) : (
-        <div className="p-8 bg-white rounded-2xl border border-dashed border-slate-300 text-center space-y-3">
+        <div className="p-8 bg-white rounded-xl border border-dashed border-[#CBD5E1] text-center space-y-3">
           <Clock className="w-10 h-10 text-slate-300 mx-auto" />
-          <h3 className="text-sm font-bold text-slate-800">No Register Shift is Currently Active</h3>
-          <p className="text-xs text-slate-500 max-w-sm mx-auto">
+          <h3 className="text-sm font-bold text-[#0F172A]">No Register Shift is Currently Active</h3>
+          <p className="text-xs text-[#64748B] max-w-sm mx-auto">
             Opening a register shift assigns a cashier, records the starting physical float, and tracks drawer cash.
           </p>
-          <button
-            onClick={() => setIsOpenShiftModalOpen(true)}
-            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-xs"
-          >
+          <Button size="sm" onClick={() => setIsOpenShiftModalOpen(true)}>
             Start Register Shift
-          </button>
+          </Button>
         </div>
       )}
 
       {/* SHIFT HISTORY TABLE */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
-        <div className="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-          <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+      <TableContainer>
+        <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between">
+          <h3 className="text-[11px] font-bold text-[#0F172A] uppercase tracking-wider">
             Shift Audit History & Day-End Z-Reports
           </h3>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider text-[10px]">
+        <table className="w-full text-left text-xs border-collapse">
+            <thead className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[#64748B] font-semibold uppercase tracking-wider text-[11px]">
               <tr>
-                <th className="px-5 py-3.5">Shift ID</th>
-                <th className="px-5 py-3.5">Cashier</th>
-                <th className="px-5 py-3.5">Opened</th>
-                <th className="px-5 py-3.5">Closed</th>
-                <th className="px-5 py-3.5">Float</th>
-                <th className="px-5 py-3.5">Expected Cash</th>
-                <th className="px-5 py-3.5">Actual Counted</th>
-                <th className="px-5 py-3.5">Discrepancy Variance</th>
-                <th className="px-5 py-3.5">Status</th>
+                <th className="px-4 py-3">Shift ID</th>
+                <th className="px-4 py-3">Cashier</th>
+                <th className="px-4 py-3">Opened</th>
+                <th className="px-4 py-3">Closed</th>
+                <th className="px-4 py-3">Float</th>
+                <th className="px-4 py-3">Expected Cash</th>
+                <th className="px-4 py-3">Actual Counted</th>
+                <th className="px-4 py-3">Discrepancy Variance</th>
+                <th className="px-4 py-3">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[#E2E8F0]">
               {shifts.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-5 py-8 text-center text-slate-400">
+                  <td colSpan={9} className="px-4 py-8 text-center text-[#64748B]">
                     No shift records found.
                   </td>
                 </tr>
               ) : (
                 shifts.map(s => (
-                  <tr key={s.id} className="hover:bg-slate-50/70">
-                    <td className="px-5 py-3.5 font-mono font-bold text-slate-900">{s.id.slice(-8)}</td>
-                    <td className="px-5 py-3.5 font-medium text-slate-800">{s.cashierName}</td>
-                    <td className="px-5 py-3.5 text-slate-500">{new Date(s.startTime).toLocaleTimeString()}</td>
-                    <td className="px-5 py-3.5 text-slate-500">{s.endTime ? new Date(s.endTime).toLocaleTimeString() : '—'}</td>
-                    <td className="px-5 py-3.5 font-mono">₹{s.startingFloat}</td>
-                    <td className="px-5 py-3.5 font-mono">₹{s.expectedCashInDrawer}</td>
-                    <td className="px-5 py-3.5 font-mono font-bold">{s.actualCashCounted !== undefined ? `₹${s.actualCashCounted}` : '—'}</td>
-                    <td className="px-5 py-3.5 font-mono">
+                  <tr key={s.id} className="hover:bg-slate-50/80 transition-colors">
+                    <td className="px-4 py-3 font-mono font-bold text-[#0F172A]">{s.id.slice(-8)}</td>
+                    <td className="px-4 py-3 font-medium text-[#0F172A]">{s.cashierName}</td>
+                    <td className="px-4 py-3 text-[#64748B]">{new Date(s.startTime).toLocaleTimeString()}</td>
+                    <td className="px-4 py-3 text-[#64748B]">{s.endTime ? new Date(s.endTime).toLocaleTimeString() : '—'}</td>
+                    <td className="px-4 py-3 font-mono">₹{s.startingFloat}</td>
+                    <td className="px-4 py-3 font-mono">₹{s.expectedCashInDrawer}</td>
+                    <td className="px-4 py-3 font-mono font-bold">{s.actualCashCounted !== undefined ? `₹${s.actualCashCounted}` : '—'}</td>
+                    <td className="px-4 py-3 font-mono">
                       {s.cashVariance !== undefined ? (
                         <span className={s.cashVariance === 0 ? 'text-emerald-700 font-bold' : s.cashVariance < 0 ? 'text-rose-600 font-bold' : 'text-blue-600 font-bold'}>
                           {s.cashVariance >= 0 ? `+₹${s.cashVariance}` : `-₹${Math.abs(s.cashVariance)}`}
@@ -342,18 +348,17 @@ export const PosShiftsPage: React.FC = () => {
                         '—'
                       )}
                     </td>
-                    <td className="px-5 py-3.5">
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${s.status === 'open' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}`}>
+                    <td className="px-4 py-3">
+                      <Badge variant={s.status === 'open' ? 'success' : 'neutral'} size="sm" className="uppercase">
                         {s.status}
-                      </span>
+                      </Badge>
                     </td>
                   </tr>
                 ))
               )}
             </tbody>
           </table>
-        </div>
-      </div>
+      </TableContainer>
 
       {/* MODALS */}
       {/* Open Shift Modal */}

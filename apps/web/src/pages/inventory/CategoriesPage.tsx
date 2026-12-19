@@ -13,6 +13,9 @@ import { Input } from '../../components/ui/Input';
 import { Modal } from '../../components/ui/Modal';
 import { Badge } from '../../components/ui/Badge';
 import { LoadingSpinner, EmptyState } from '../../components/ui/EmptyState';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { ErrorBanner } from '../../components/ui/ErrorBanner';
+import { TableContainer } from '../../components/ui/DataTable';
 import { Layers, Plus, FolderTree, Edit2, Trash2, AlertTriangle } from 'lucide-react';
 
 export const CategoriesPage: React.FC = () => {
@@ -22,6 +25,7 @@ export const CategoriesPage: React.FC = () => {
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -61,9 +65,12 @@ export const CategoriesPage: React.FC = () => {
   const loadCategories = async () => {
     if (!tenant) return;
     setIsLoading(true);
+    setLoadError(null);
     try {
       const cats = await categoryService.getCategories(tenant.id);
       setCategories(cats);
+    } catch (err: any) {
+      setLoadError(err?.message || 'Unable to load categories');
     } finally {
       setIsLoading(false);
     }
@@ -156,97 +163,99 @@ export const CategoriesPage: React.FC = () => {
 
   if (isLoading) return <LoadingSpinner text="Loading category hierarchy..." />;
 
+  if (loadError) {
+    return (
+      <ErrorBanner
+        title="Failed to load categories"
+        message={loadError}
+        onRetry={loadCategories}
+      />
+    );
+  }
+
   const canManage = hasPermission('inventory.categories.manage');
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-[#0F172A] tracking-tight flex items-center gap-2">
-            <Layers className="w-5 h-5 text-blue-600" />
-            Product Categories
-          </h2>
-          <p className="text-xs text-[#64748B] mt-0.5">
-            Organize catalog products into structured groups for reporting and POS speed.
-          </p>
-        </div>
-
-        {canManage && (
-          <Button size="sm" icon={Plus} onClick={() => setIsAddModalOpen(true)}>
-            Add Category
-          </Button>
-        )}
-      </div>
+      <PageHeader
+        title="Product Categories"
+        subtitle="Organize catalog products into structured groups for reporting and POS speed."
+        icon={Layers}
+        actions={
+          canManage ? (
+            <Button size="sm" icon={Plus} onClick={() => setIsAddModalOpen(true)}>
+              Add Category
+            </Button>
+          ) : undefined
+        }
+      />
 
       {/* Categories Table */}
-      <Card>
-        {categories.length === 0 ? (
-          <EmptyState
-            icon={FolderTree}
-            title="No categories created"
-            description="Categories help structure your inventory items logically."
-            actionLabel={canManage ? 'Add Category' : undefined}
-            onAction={() => setIsAddModalOpen(true)}
-          />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left border-collapse">
-              <thead>
-                <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-slate-500 font-semibold uppercase tracking-wider">
-                  <th className="py-3 px-4">Category Name</th>
-                  <th className="py-3 px-4">Description</th>
-                  <th className="py-3 px-4 text-center">Active Products</th>
-                  <th className="py-3 px-4 text-center">Status</th>
-                  {canManage && <th className="py-3 px-4 text-right">Actions</th>}
+      {categories.length === 0 ? (
+        <EmptyState
+          icon={FolderTree}
+          title="No categories created"
+          description="Categories help structure your inventory items logically."
+          actionLabel={canManage ? 'Add Category' : undefined}
+          onAction={() => setIsAddModalOpen(true)}
+        />
+      ) : (
+        <TableContainer>
+          <table className="w-full text-xs text-left border-collapse">
+            <thead>
+              <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11px] text-[#64748B] font-semibold uppercase tracking-wider">
+                <th className="py-3 px-4">Category Name</th>
+                <th className="py-3 px-4">Description</th>
+                <th className="py-3 px-4 text-center">Active Products</th>
+                <th className="py-3 px-4 text-center">Status</th>
+                {canManage && <th className="py-3 px-4 text-right">Actions</th>}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#E2E8F0]">
+              {categories.map(cat => (
+                <tr key={cat.id} className="hover:bg-slate-50/80 transition-colors">
+                  <td className="py-3 px-4 font-semibold text-[#0F172A]">
+                    {cat.name}
+                  </td>
+                  <td className="py-3 px-4 text-[#475569] max-w-xs truncate">
+                    {cat.description || '-'}
+                  </td>
+                  <td className="py-3 px-4 text-center font-bold text-[#0F172A]">
+                    {cat.productCount || 0}
+                  </td>
+                  <td className="py-3 px-4 text-center">
+                    <Badge variant={cat.status === 'active' ? 'success' : 'neutral'} size="sm">
+                      {cat.status === 'active' ? 'Active' : 'Inactive'}
+                    </Badge>
+                  </td>
+                  {canManage && (
+                    <td className="py-3 px-4 text-right">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          title="Edit Category"
+                          onClick={() => handleOpenEdit(cat)}
+                          className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
+                        >
+                          <Edit2 className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          title="Delete Category"
+                          onClick={() => setDeletingCategory(cat)}
+                          className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </td>
+                  )}
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {categories.map(cat => (
-                  <tr key={cat.id} className="hover:bg-slate-50/70 transition-colors">
-                    <td className="py-3.5 px-4 font-semibold text-slate-900">
-                      {cat.name}
-                    </td>
-                    <td className="py-3.5 px-4 text-slate-500 max-w-xs truncate">
-                      {cat.description || '-'}
-                    </td>
-                    <td className="py-3.5 px-4 text-center font-bold text-slate-800">
-                      {cat.productCount || 0}
-                    </td>
-                    <td className="py-3.5 px-4 text-center">
-                      <Badge variant={cat.status === 'active' ? 'success' : 'neutral'} size="sm">
-                        {cat.status === 'active' ? 'Active' : 'Inactive'}
-                      </Badge>
-                    </td>
-                    {canManage && (
-                      <td className="py-3.5 px-4 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            type="button"
-                            title="Edit Category"
-                            onClick={() => handleOpenEdit(cat)}
-                            className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
-                          >
-                            <Edit2 className="w-4 h-4" />
-                          </button>
-                          <button
-                            type="button"
-                            title="Delete Category"
-                            onClick={() => setDeletingCategory(cat)}
-                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Card>
+              ))}
+            </tbody>
+          </table>
+        </TableContainer>
+      )}
 
       {/* Add Category Modal */}
       <Modal

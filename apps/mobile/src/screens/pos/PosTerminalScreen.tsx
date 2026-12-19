@@ -668,7 +668,7 @@ const styles = StyleSheet.create({
   },
   cartStickyItems: {
     fontSize: 10,
-    color: '#94A3B8'
+    color: theme.colors.muted
   },
   checkoutQuickBtn: {
     flexDirection: 'row',

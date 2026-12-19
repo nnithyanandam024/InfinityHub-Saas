@@ -13,12 +13,10 @@ import {
   X,
   LogOut,
   ChevronDown,
-  ShieldCheck,
-  RotateCcw
+  ShieldCheck
 } from 'lucide-react';
 import { ScopeBoundaryPage } from '../pages/error/ScopeBoundaryPage';
 import { LoadingScreen } from '../components/ui/LoadingScreen';
-import { mockStore } from '../data/mockStore';
 import { useToast } from '../context/ToastContext';
 
 export const AdminLayout: React.FC = () => {
@@ -48,9 +46,9 @@ export const AdminLayout: React.FC = () => {
   }
 
   const activeLink =
-    'flex items-center gap-3 px-3 py-2 text-xs font-semibold rounded-lg bg-blue-50 text-blue-700 border border-blue-100 transition-colors';
+    'flex items-center gap-3 px-3 py-2 text-xs font-semibold rounded-lg bg-blue-50 text-blue-700 border border-blue-100 transition-colors whitespace-nowrap';
   const inactiveLink =
-    'flex items-center gap-3 px-3 py-2 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100/70 rounded-lg transition-colors';
+    'flex items-center gap-3 px-3 py-2 text-xs font-medium text-[#475569] hover:text-[#0F172A] hover:bg-slate-100/70 border border-transparent rounded-lg transition-colors whitespace-nowrap';
 
   const handleSignOut = async () => {
     await logout();
@@ -75,30 +73,31 @@ export const AdminLayout: React.FC = () => {
         }`}
       >
         {/* Header */}
-        <div className="h-16 px-6 flex items-center justify-between border-b border-[#E2E8F0] shrink-0">
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg bg-blue-600 text-white font-bold flex items-center justify-center text-base shadow-sm">
+        <div className="h-16 px-5 flex items-center justify-between border-b border-[#E2E8F0] shrink-0">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-8 h-8 rounded-lg bg-blue-600 text-white font-bold flex items-center justify-center text-base shadow-sm shrink-0">
                 ∞
               </div>
-              <div className="flex flex-col">
-                <span className="text-sm font-bold tracking-tight text-[#0F172A] font-display">
+              <div className="flex flex-col min-w-0">
+                <span className="text-sm font-bold tracking-tight text-[#0F172A] font-display truncate">
                   InfinityHub
                 </span>
-                <span className="text-[10px] text-blue-600 font-bold uppercase tracking-wider">
+                <span className="text-[10px] text-blue-600 font-bold uppercase tracking-wider truncate">
                   Platform Console
                 </span>
               </div>
             </div>
             <button
               onClick={() => setMobileMenuOpen(false)}
-              className="lg:hidden text-slate-400 hover:text-slate-600"
+              className="lg:hidden p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors"
+              aria-label="Close navigation menu"
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4" />
             </button>
           </div>
 
           {/* Navigation Links */}
-          <nav className="flex-1 overflow-y-auto overscroll-contain px-3 py-2 space-y-6">
+          <nav className="flex-1 overflow-y-auto overscroll-contain px-3 py-4 space-y-6">
             <div>
               <div className="px-3 mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                 Core Overview
@@ -130,15 +129,6 @@ export const AdminLayout: React.FC = () => {
                 </NavLink>
 
                 <NavLink
-                  to="/admin/plans"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={({ isActive }) => (isActive ? activeLink : inactiveLink)}
-                >
-                  <CreditCard className="w-4 h-4 shrink-0" />
-                  <span>Plans & Quotas</span>
-                </NavLink>
-
-                <NavLink
                   to="/admin/modules"
                   onClick={() => setMobileMenuOpen(false)}
                   className={({ isActive }) => (isActive ? activeLink : inactiveLink)}
@@ -161,15 +151,6 @@ export const AdminLayout: React.FC = () => {
                 >
                   <Users className="w-4 h-4 shrink-0" />
                   <span>Global Users</span>
-                </NavLink>
-
-                <NavLink
-                  to="/admin/audit-logs"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={({ isActive }) => (isActive ? activeLink : inactiveLink)}
-                >
-                  <ScrollText className="w-4 h-4 shrink-0" />
-                  <span>Audit Logs</span>
                 </NavLink>
               </div>
             </div>
@@ -259,21 +240,6 @@ export const AdminLayout: React.FC = () => {
                         <Building2 className="w-4 h-4 text-slate-400" />
                         <span>Tenants Registry</span>
                       </Link>
-
-                      <button
-                        onClick={() => {
-                          setProfileDropdownOpen(false);
-                          if (confirm('Reset all mock platform tenants and data to initial seed state?')) {
-                            mockStore.resetAll();
-                            showToast('Platform sandbox reset to initial state', 'success');
-                            setTimeout(() => window.location.reload(), 300);
-                          }
-                        }}
-                        className="w-full flex items-center gap-2 px-4 py-2 text-slate-700 hover:bg-slate-50 text-left"
-                      >
-                        <RotateCcw className="w-4 h-4 text-slate-400" />
-                        <span>Reset Platform Seed Data</span>
-                      </button>
                     </div>
 
                     <div className="pt-1 border-t border-[#E2E8F0]">
@@ -291,7 +257,7 @@ export const AdminLayout: React.FC = () => {
             </div>
           </header>
 
-        <main className="flex-1 overflow-y-auto overscroll-contain p-4 lg:p-8">
+        <main className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 lg:p-8">
           <div className="max-w-7xl w-full mx-auto animate-in fade-in duration-150">
             <Outlet />
           </div>

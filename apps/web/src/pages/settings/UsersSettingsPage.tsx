@@ -9,6 +9,8 @@ import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Modal } from '../../components/ui/Modal';
 import { LoadingSpinner } from '../../components/ui/EmptyState';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { ErrorBanner } from '../../components/ui/ErrorBanner';
 import { ROLES } from '@infinityhub/constants';
 import {
   UserCog,
@@ -33,6 +35,7 @@ export const UsersSettingsPage: React.FC = () => {
   const { showToast } = useToast();
   const [users, setUsers] = useState<User[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // Invite Modal State
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
@@ -76,11 +79,14 @@ export const UsersSettingsPage: React.FC = () => {
   const loadUsers = async () => {
     if (!tenant) return;
     setIsLoading(true);
+    setLoadError(null);
     try {
       const u = await userService.getTenantUsers(tenant.id);
       setUsers(u);
     } catch (err: any) {
-      showToast(err.message || 'Failed to load team members', 'error');
+      const msg = err?.message || 'Failed to load team members';
+      setLoadError(msg);
+      showToast(msg, 'error');
     } finally {
       setIsLoading(false);
     }
@@ -186,6 +192,16 @@ export const UsersSettingsPage: React.FC = () => {
 
   if (isLoading) return <LoadingSpinner text="Loading team access list..." />;
 
+  if (loadError) {
+    return (
+      <ErrorBanner
+        title="Failed to load team access list"
+        message={loadError}
+        onRetry={loadUsers}
+      />
+    );
+  }
+
   const roleOptions: { role: Role; label: string; description: string; badgeVariant: 'primary' | 'warning' | 'neutral' | 'success' }[] = [
     {
       role: 'MANAGER',
@@ -209,23 +225,18 @@ export const UsersSettingsPage: React.FC = () => {
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-[#0F172A] tracking-tight flex items-center gap-2">
-            <UserCog className="w-5 h-5 text-blue-600" />
-            Team Members & Access Control
-          </h2>
-          <p className="text-xs text-[#64748B] mt-0.5">
-            Role-Based Access Control (RBAC) governing catalog edits, stock adjustments, and reports.
-          </p>
-        </div>
-
-        {canManageUsers && (
-          <Button size="sm" icon={Plus} onClick={handleOpenInvite}>
-            Invite Member
-          </Button>
-        )}
-      </div>
+      <PageHeader
+        title="Team Members & Access Control"
+        subtitle="Role-Based Access Control (RBAC) governing catalog edits, stock adjustments, and reports."
+        icon={UserCog}
+        actions={
+          canManageUsers ? (
+            <Button size="sm" icon={Plus} onClick={handleOpenInvite}>
+              Invite Member
+            </Button>
+          ) : undefined
+        }
+      />
 
       {/* Users Table */}
       <Card>

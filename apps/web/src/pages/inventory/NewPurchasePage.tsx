@@ -12,8 +12,10 @@ import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Select } from '../../components/ui/Select';
 import { LoadingSpinner } from '../../components/ui/EmptyState';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { ErrorBanner } from '../../components/ui/ErrorBanner';
 import { formatCurrency } from '@infinityhub/ui';
-import { ArrowLeft, Plus, Trash2, Save, ShoppingCart, AlertCircle } from 'lucide-react';
+import { Plus, Trash2, Save, ShoppingCart } from 'lucide-react';
 
 interface PurchaseLineItem {
   productId: string;
@@ -30,6 +32,7 @@ export const NewPurchasePage: React.FC = () => {
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -42,9 +45,10 @@ export const NewPurchasePage: React.FC = () => {
   const [tax, setTax] = useState<number>(0);
   const [notes, setNotes] = useState('');
 
-  useEffect(() => {
+  const loadFormOptions = () => {
     if (!tenant) return;
     setIsLoading(true);
+    setLoadError(null);
     Promise.all([
       supplierService.getSuppliers(tenant.id),
       productService.getProducts(tenant.id)
@@ -63,7 +67,14 @@ export const NewPurchasePage: React.FC = () => {
           ]);
         }
       })
+      .catch((err: any) => {
+        setLoadError(err?.message || 'Unable to load suppliers and products');
+      })
       .finally(() => setIsLoading(false));
+  };
+
+  useEffect(() => {
+    loadFormOptions();
   }, [tenant?.id]);
 
   const addItemRow = () => {
@@ -178,36 +189,35 @@ export const NewPurchasePage: React.FC = () => {
 
   if (isLoading) return <LoadingSpinner text="Preparing purchase order..." />;
 
+  if (loadError) {
+    return (
+      <ErrorBanner
+        title="Failed to prepare purchase order"
+        message={loadError}
+        onRetry={loadFormOptions}
+      />
+    );
+  }
+
   return (
     <div className="max-w-4xl mx-auto space-y-6">
-      <div className="flex items-center justify-between">
-        <Link
-          to="/inventory/purchases"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          Back to Purchases
-        </Link>
-      </div>
+      <PageHeader
+        title="Record Inward Purchase Order"
+        subtitle="Inward stock receipt automatically updates on-hand inventory and logs audit movements."
+        icon={ShoppingCart}
+        backTo="/inventory/purchases"
+        backLabel="Back to Purchases"
+      />
 
       <form onSubmit={handleSubmit}>
         <Card>
-          <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
-              <ShoppingCart className="w-4 h-4 text-blue-600" />
-              Record Inward Purchase Order
-            </CardTitle>
-            <CardDescription>
-              Inward stock receipt automatically updates on-hand inventory and logs audit movements.
-            </CardDescription>
-          </CardHeader>
-
           <CardContent className="space-y-6">
             {formError && (
-              <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg text-rose-700 text-xs flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>{formError}</span>
-              </div>
+              <ErrorBanner
+                compact
+                title="Validation Error"
+                message={formError}
+              />
             )}
 
             {/* General Purchase Meta */}

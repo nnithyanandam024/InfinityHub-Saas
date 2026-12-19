@@ -138,7 +138,7 @@ export const DEMO_PERSONAS: DemoPersona[] = [
 interface AuthContextType {
   user: AuthUser | null;
   isAuthenticated: boolean;
-  login: (email: string, pass: string) => Promise<{ ok: boolean; error?: string }>;
+  login: (email: string, pass: string) => Promise<{ ok: boolean; suspended?: boolean; error?: string }>;
   loginAsPersona: (personaKey: string) => void;
   switchRoleInCurrentTenant: (role: Role) => void;
   logout: () => void;
@@ -151,7 +151,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Start with unauthenticated user so login screen and 1-tap sample store accounts are displayed
   const [user, setUser] = useState<AuthUser | null>(null);
 
-  const login = async (email: string, pass: string): Promise<{ ok: boolean; error?: string }> => {
+  const login = async (email: string, pass: string): Promise<{ ok: boolean; suspended?: boolean; error?: string }> => {
     const emailNorm = email.trim().toLowerCase();
 
     try {
@@ -170,12 +170,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return { ok: false, error: 'Authentication response missing user details' };
     } catch (err: any) {
       const msg = String(err?.message || '');
+      if (/suspended|canceled|locked|423/i.test(msg)) {
+        return { ok: false, suspended: true, error: msg };
+      }
+
       const isNetworkError =
         err instanceof TypeError ||
         /network|failed to fetch|timeout|econnrefused|abort/i.test(msg);
 
       if (!isNetworkError) {
         return { ok: false, error: msg || 'Invalid store credentials' };
+      }
+
+      if (emailNorm === 'owner@suspendedmart.in') {
+        return {
+          ok: false,
+          suspended: true,
+          error: 'Workspace Metro Daily Mart is currently suspended. Contact platform support.'
+        };
       }
 
       // Offline / server-unreachable fallback to seeded demo personas

@@ -15,6 +15,8 @@ import {
   Building2
 } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { ErrorBanner } from '../../components/ui/ErrorBanner';
 import { ProvisionTenantModal } from '../platform/ProvisionTenantModal';
 import { Link } from 'react-router-dom';
 
@@ -28,11 +30,19 @@ const APP_ICONS: Record<string, React.ElementType> = {
 
 export const AdminModulesPage: React.FC = () => {
   const [tenants, setTenants] = useState<Tenant[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isProvisionModalOpen, setIsProvisionModalOpen] = useState(false);
   const [selectedAppForProvision, setSelectedAppForProvision] = useState<any>(null);
 
+  const loadTenants = () => {
+    setLoadError(null);
+    tenantService.getTenants()
+      .then(setTenants)
+      .catch((err: any) => setLoadError(err?.message || 'Unable to load tenant counts'));
+  };
+
   useEffect(() => {
-    tenantService.getTenants().then(setTenants);
+    loadTenants();
   }, []);
 
   const getTenantCountForApp = (appId: string) => {
@@ -46,37 +56,37 @@ export const AdminModulesPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white border border-[#E2E8F0] p-6 rounded-[14px] shadow-2xs">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="w-2.5 h-2.5 rounded-full bg-blue-600" />
-            <h2 className="text-xl font-bold text-[#0F172A] tracking-tight font-display flex items-center gap-2">
-              <Boxes className="w-5 h-5 text-blue-600" />
-              SaaS Applications Catalog & Suites
-            </h2>
-          </div>
-          <p className="text-xs text-slate-500 leading-relaxed">
-            Decoupled multi-tenant business software applications sold by InfinityHub. Each product is provisioned as an independent customer solution.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <Link to="/platform">
-            <Button size="sm" variant="outline" icon={ArrowUpRight}>
-              Public Storefront
+      <PageHeader
+        title="SaaS Applications Catalog & Suites"
+        subtitle="Decoupled multi-tenant business software applications sold by InfinityHub. Each product is provisioned as an independent customer solution."
+        icon={Boxes}
+        actions={
+          <>
+            <Link to="/platform">
+              <Button size="sm" variant="outline" icon={ArrowUpRight}>
+                Public Storefront
+              </Button>
+            </Link>
+            <Button
+              size="sm"
+              variant="primary"
+              icon={Plus}
+              onClick={() => handleOpenProvision(null)}
+            >
+              Provision Customer Store
             </Button>
-          </Link>
-          <Button
-            size="sm"
-            variant="primary"
-            icon={Plus}
-            onClick={() => handleOpenProvision(null)}
-          >
-            Provision Customer Store
-          </Button>
-        </div>
-      </div>
+          </>
+        }
+      />
+
+      {loadError && (
+        <ErrorBanner
+          compact
+          title="Unable to sync active tenant counts"
+          message={loadError}
+          onRetry={loadTenants}
+        />
+      )}
 
       {/* Applications Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -179,6 +189,15 @@ export const AdminModulesPage: React.FC = () => {
         onClose={() => setIsProvisionModalOpen(false)}
         defaultApp={selectedAppForProvision}
       />
+
+      {loadError && (
+        <ErrorBanner
+          compact
+          title="Unable to sync active tenant counts"
+          message={loadError}
+          onRetry={loadTenants}
+        />
+      )}
     </div>
   );
 };

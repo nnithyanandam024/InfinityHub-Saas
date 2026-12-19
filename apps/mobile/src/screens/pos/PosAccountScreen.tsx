@@ -16,6 +16,7 @@ import { AppHeader } from '../../components/layout/AppHeader';
 import { useAuth } from '../../context/AuthContext';
 import { useTenant } from '../../context/TenantContext';
 import { usePos } from '../../context/PosContext';
+import { useApp } from '../../context/AppContext';
 import { Role } from '@infinityhub/types';
 
 const POS_EVAL_ROLES: { role: Role; label: string }[] = [
@@ -28,6 +29,7 @@ export const PosAccountScreen: React.FC<{ navigation: any }> = ({ navigation }) 
   const { user, logout, switchRoleInCurrentTenant } = useAuth();
   const { tenant } = useTenant();
   const { taxConfig, currentShift } = usePos();
+  const { availableApps, activeAppId, switchApp } = useApp();
 
   const handleLogout = () => {
     Alert.alert('Sign Out', 'Are you sure you want to sign out of your cashier terminal?', [
@@ -102,6 +104,30 @@ export const PosAccountScreen: React.FC<{ navigation: any }> = ({ navigation }) 
             </View>
           </View>
         </View>
+
+        {/* Switch Workspace Suite */}
+        {availableApps.filter(a => a.isLicensed).length > 1 && (
+          <View style={styles.sectionCard}>
+            <Text style={styles.sectionTitle}>Workspace Suite</Text>
+            <Text style={styles.sectionDesc}>Switch between licensed applications for {tenant.name}:</Text>
+            <View style={styles.personaRow}>
+              {availableApps
+                .filter(a => a.isLicensed)
+                .map(app => (
+                  <TouchableOpacity
+                    key={app.id}
+                    style={[styles.personaChip, activeAppId === app.id && styles.personaChipActive]}
+                    onPress={() => switchApp(app.id)}
+                    activeOpacity={0.75}
+                  >
+                    <Text style={[styles.personaChipText, activeAppId === app.id && styles.personaChipTextActive]}>
+                      {app.name}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+            </View>
+          </View>
+        )}
 
         {/* Switch Role within Current POS Store for Testing / Demo */}
         <View style={styles.sectionCard}>

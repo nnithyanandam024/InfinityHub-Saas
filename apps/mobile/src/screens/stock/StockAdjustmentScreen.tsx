@@ -14,6 +14,8 @@ import { theme } from '../../theme';
 import { Icon } from '../../components/common/Icon';
 import { Button } from '../../components/common/Button';
 import { useTenant } from '../../context/TenantContext';
+import { useAuth } from '../../context/AuthContext';
+import { canAdjustStock } from '../../utils/permissions';
 import { Product } from '@infinityhub/types';
 
 const REASON_PRESETS = [
@@ -28,11 +30,23 @@ export const StockAdjustmentScreen: React.FC<{ route: any; navigation: any }> = 
   navigation
 }) => {
   const { updateProductStock } = useTenant();
+  const { user } = useAuth();
   const product: Product = route.params?.product;
 
   const [type, setType] = useState<'increase' | 'decrease'>('increase');
   const [qty, setQty] = useState('5');
   const [reason, setReason] = useState(REASON_PRESETS[0]);
+
+  if (!canAdjustStock(user?.role)) {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <View style={styles.center}>
+          <Text style={styles.notFoundText}>Stock adjustment requires Manager or Store Owner permission.</Text>
+          <Button label="Go Back" onPress={() => navigation.goBack()} variant="outline" />
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   if (!product) {
     return (

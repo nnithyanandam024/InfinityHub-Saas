@@ -148,7 +148,7 @@ export const RestaurantKdsScreen: React.FC<{ navigation: any }> = ({ navigation 
       <AppHeader
         navigation={navigation}
         title="Kitchen Display (KDS)"
-        subtitleBadge={`${filteredKots.length} Active Tickets`}
+        subtitleBadge={`Demo Preview · ${filteredKots.length} Active Tickets`}
         icon="chefHat"
         hideScanner
         onAvatarPress={() => navigation.navigate('RestaurantAccountTab')}

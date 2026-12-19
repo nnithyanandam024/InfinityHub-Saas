@@ -3,6 +3,7 @@ import { useTenant } from '../../context/TenantContext';
 import { useToast } from '../../context/ToastContext';
 import { restaurantService } from '../../services/restaurantService';
 import type { RestaurantKot, KotItemStatus } from '@infinityhub/types';
+import { Badge } from '../../components/ui/Badge';
 import {
   Clock,
   CheckCircle2,
@@ -106,20 +107,18 @@ export const KitchenDisplayPage: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* KDS Header Bar */}
-      <div className="bg-white border border-[#E2E8F0] p-5 rounded-[18px] shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-white border border-[#E2E8F0] p-5 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="w-12 h-12 rounded-xl bg-orange-50 text-orange-600 border border-orange-200 flex items-center justify-center shrink-0">
-            <ChefHat className="w-6 h-6" />
+          <div className="w-11 h-11 rounded-xl bg-orange-50 text-orange-600 border border-orange-200 flex items-center justify-center shrink-0">
+            <ChefHat className="w-5 h-5" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-xl font-bold text-[#0F172A] tracking-tight font-display">
                 Kitchen Display System (KDS)
               </h1>
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-              <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full uppercase tracking-wider">
-                Live
-              </span>
+              <Badge variant="warning" size="sm">Demo Preview</Badge>
+              <Badge variant="success" size="sm">Live</Badge>
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
               Station dispatch, preparation timer alerts, and chef line bumping

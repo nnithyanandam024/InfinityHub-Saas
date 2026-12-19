@@ -46,11 +46,16 @@ export const TenantProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     try {
       const data = await apiClient.inventory.getStoreData(activeTenantId);
       if (data && data.products) {
+        const rawTenant: any = data.tenant;
+        let parsedModules: string[] = rawTenant?.activeModules || [];
+        if ((!parsedModules || parsedModules.length === 0) && typeof rawTenant?.activeModulesJson === 'string') {
+          try { parsedModules = JSON.parse(rawTenant.activeModulesJson); } catch { parsedModules = []; }
+        }
         setTenantsState(prev => ({
           ...prev,
           [activeTenantId]: {
             ...prev[activeTenantId],
-            tenant: data.tenant || prev[activeTenantId]?.tenant,
+            tenant: rawTenant ? { ...rawTenant, activeModules: parsedModules } : prev[activeTenantId]?.tenant,
             products: data.products || [],
             categories: data.categories || [],
             brands: data.brands || [],

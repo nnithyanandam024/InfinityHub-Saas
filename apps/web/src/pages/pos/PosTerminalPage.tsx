@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useTenant } from '../../context/TenantContext';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 import { posService, PosInitResponse } from '../../services/posService';
+import { ErrorBanner } from '../../components/ui/ErrorBanner';
 import { PaymentModal, PaymentMethodType } from '../../components/pos/PaymentModal';
 import { ReceiptModal } from '../../components/pos/ReceiptModal';
 import { ManagerPinModal } from '../../components/pos/ManagerPinModal';
@@ -34,9 +36,11 @@ interface CartItem extends PosOrderItem {
 export const PosTerminalPage: React.FC = () => {
   const { tenant } = useTenant();
   const { user } = useAuth();
+  const { showToast } = useToast();
 
   // Core Data
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [currentShift, setCurrentShift] = useState<RegisterShift | null>(null);
@@ -77,6 +81,7 @@ export const PosTerminalPage: React.FC = () => {
   const loadTerminalData = async () => {
     if (!tenant) return;
     setIsLoading(true);
+    setLoadError(null);
     try {
       const data = await posService.getInitData(tenant.id);
       setProducts(data.products || []);
@@ -86,8 +91,8 @@ export const PosTerminalPage: React.FC = () => {
       if (data.taxConfig) {
         setTaxConfig(data.taxConfig);
       }
-    } catch (err) {
-      console.error('Failed to load POS init data:', err);
+    } catch (err: any) {
+      setLoadError(err?.message || 'Failed to connect to POS backend');
     } finally {
       setIsLoading(false);
     }
@@ -107,7 +112,7 @@ export const PosTerminalPage: React.FC = () => {
             setTaxConfig(d.taxConfig);
           }
         }).catch(err => {
-          console.error('Failed to refresh POS init data on sync:', err);
+          showToast(err?.message || 'Failed to refresh POS data', 'error');
         });
       }
     };
@@ -140,7 +145,7 @@ export const PosTerminalPage: React.FC = () => {
   // Add Item to Cart (Handles Barcode Scanner Input)
   const handleAddToCart = (product: Product) => {
     if (product.stockQuantity <= 0) {
-      alert(`Item "${product.name}" is out of stock!`);
+      showToast(`Item "${product.name}" is out of stock`, 'error');
       return;
     }
 
@@ -153,7 +158,7 @@ export const PosTerminalPage: React.FC = () => {
 
       if (existing) {
         if (existing.quantity >= product.stockQuantity) {
-          alert(`Cannot add more than on-hand stock (${product.stockQuantity})`);
+          showToast(`Cannot add more than on-hand stock (${product.stockQuantity})`, 'error');
           return prev;
         }
         const updatedQty = existing.quantity + 1;
@@ -233,7 +238,7 @@ export const PosTerminalPage: React.FC = () => {
             const newQty = item.quantity + delta;
             if (newQty <= 0) return null;
             if (newQty > item.product.stockQuantity) {
-              alert(`Maximum available stock is ${item.product.stockQuantity}`);
+              showToast(`Maximum available stock is ${item.product.stockQuantity}`, 'error');
               return item;
             }
             const netPrice = item.unitPrice - (item.unitPrice * item.discountPercent) / 100;
@@ -342,8 +347,9 @@ export const PosTerminalPage: React.FC = () => {
       });
       setCurrentShift(shift);
       setIsOpenShiftModalOpen(false);
+      showToast('Register shift opened', 'success');
     } catch (err: any) {
-      alert(err.message || 'Failed to open shift');
+      showToast(err?.message || 'Failed to open shift', 'error');
     }
   };
 
@@ -378,7 +384,7 @@ export const PosTerminalPage: React.FC = () => {
       setIsReceiptModalOpen(true);
       loadTerminalData();
     } catch (err: any) {
-      alert(err.message || 'Checkout failed');
+      showToast(err?.message || 'Checkout failed', 'error');
     }
   };
 
@@ -404,7 +410,17 @@ export const PosTerminalPage: React.FC = () => {
   const roundingAdj = Math.round((grandTotal - rawTotal) * 100) / 100;
 
   return (
-    <div className="h-[calc(100vh-5rem)] flex flex-col -m-4 lg:-m-8">
+    <div className="h-[calc(100vh-4rem)] flex flex-col -m-4 sm:-m-6 lg:-m-8">
+      {loadError && (
+        <div className="px-4 pt-3 shrink-0">
+          <ErrorBanner
+            compact
+            title="POS Terminal connection issue"
+            message={loadError}
+            onRetry={loadTerminalData}
+          />
+        </div>
+      )}
       {/* SHIFT BANNER: Prompt to Open Shift if Not Active */}
       {!currentShift && (
         <div className="bg-amber-500 text-amber-950 px-4 py-2.5 flex items-center justify-between text-xs font-bold shrink-0">

@@ -10,6 +10,9 @@ import { Product, Purchase, StockMovement } from '@infinityhub/types';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
 import { LoadingSpinner } from '../../components/ui/EmptyState';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { StatCard } from '../../components/ui/StatCard';
+import { ErrorBanner } from '../../components/ui/ErrorBanner';
 import { formatCurrency, formatDateTime, formatDate } from '@infinityhub/ui';
 import {
   BarChart3,
@@ -35,12 +38,14 @@ export const ReportsPage: React.FC = () => {
   const [purchases, setPurchases] = useState<Purchase[]>([]);
   const [movements, setMovements] = useState<StockMovement[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [activeReportTab, setActiveReportTab] = useState<'valuation' | 'lowstock' | 'purchases' | 'movements' | 'abc' | 'aging'>('valuation');
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
 
-  useEffect(() => {
+  const loadReports = () => {
     if (!tenant) return;
     setIsLoading(true);
+    setLoadError(null);
     Promise.all([
       productService.getProducts(tenant.id),
       purchaseService.getPurchases(tenant.id),
@@ -51,10 +56,27 @@ export const ReportsPage: React.FC = () => {
         setPurchases(pos);
         setMovements(movs);
       })
+      .catch((err: any) => {
+        setLoadError(err?.message || 'Unable to generate store reports');
+      })
       .finally(() => setIsLoading(false));
+  };
+
+  useEffect(() => {
+    loadReports();
   }, [tenant?.id]);
 
   if (isLoading) return <LoadingSpinner text="Generating store reports..." />;
+
+  if (loadError) {
+    return (
+      <ErrorBanner
+        title="Failed to load reports"
+        message={loadError}
+        onRetry={loadReports}
+      />
+    );
+  }
 
   const currencySymbol = tenant?.settings?.currencySymbol || '₹';
 
@@ -68,66 +90,49 @@ export const ReportsPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h2 className="text-xl font-bold text-[#0F172A] tracking-tight flex items-center gap-2">
-          <BarChart3 className="w-5 h-5 text-blue-600" />
-          Inventory Financial & Operational Reports
-        </h2>
-        <p className="text-xs text-[#64748B] mt-0.5">
-          Actionable business intelligence for valuation, reorder demands, purchase expenditure, and movement audit.
-        </p>
-      </div>
+      <PageHeader
+        title="Inventory Financial & Operational Reports"
+        subtitle="Actionable business intelligence for valuation, reorder demands, purchase expenditure, and movement audit."
+        icon={BarChart3}
+      />
 
       {/* KPI Overview Banner */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="p-5">
-          <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
-            Inventory Cost Valuation
-          </span>
-          <div className="text-2xl font-bold text-slate-900 mt-1">
-            {formatCurrency(totalCostValuation, currencySymbol)}
-          </div>
-          <span className="text-xs text-slate-400 mt-1 block">
-            Asset value at cost basis ({totalUnits} units)
-          </span>
-        </Card>
+        <StatCard
+          title="Inventory Cost Valuation"
+          value={formatCurrency(totalCostValuation, currencySymbol)}
+          subtext={`Asset value at cost basis (${totalUnits} units)`}
+          icon={IndianRupee}
+          iconBg="bg-blue-50"
+          iconColor="text-blue-600"
+        />
 
-        <Card className="p-5">
-          <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
-            Retail Potential Valuation
-          </span>
-          <div className="text-2xl font-bold text-slate-900 mt-1">
-            {formatCurrency(totalRetailValuation, currencySymbol)}
-          </div>
-          <span className="text-xs text-slate-400 mt-1 block">
-            Projected profit: {formatCurrency(totalRetailValuation - totalCostValuation, currencySymbol)}
-          </span>
-        </Card>
+        <StatCard
+          title="Retail Potential Valuation"
+          value={formatCurrency(totalRetailValuation, currencySymbol)}
+          subtext={`Projected profit: ${formatCurrency(totalRetailValuation - totalCostValuation, currencySymbol)}`}
+          icon={TrendingUp}
+          iconBg="bg-emerald-50"
+          iconColor="text-emerald-600"
+        />
 
-        <Card className="p-5">
-          <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
-            Stock Shortage Count
-          </span>
-          <div className="text-2xl font-bold text-slate-900 mt-1">
-            {lowStockItems.length + outOfStockItems.length} items
-          </div>
-          <span className="text-xs text-slate-400 mt-1 block">
-            {outOfStockItems.length} completely depleted
-          </span>
-        </Card>
+        <StatCard
+          title="Stock Shortage Count"
+          value={`${lowStockItems.length + outOfStockItems.length} items`}
+          subtext={`${outOfStockItems.length} completely depleted`}
+          icon={AlertTriangle}
+          iconBg="bg-amber-50"
+          iconColor="text-amber-600"
+        />
 
-        <Card className="p-5">
-          <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
-            Total Inward Purchases
-          </span>
-          <div className="text-2xl font-bold text-slate-900 mt-1">
-            {formatCurrency(totalPurchasesSpend, currencySymbol)}
-          </div>
-          <span className="text-xs text-slate-400 mt-1 block">
-            Across {purchases.length} supplier invoices
-          </span>
-        </Card>
+        <StatCard
+          title="Total Inward Purchases"
+          value={formatCurrency(totalPurchasesSpend, currencySymbol)}
+          subtext={`Across ${purchases.length} supplier invoices`}
+          icon={ShoppingCart}
+          iconBg="bg-sky-50"
+          iconColor="text-sky-600"
+        />
       </div>
 
       {/* Navigation Tabs */}

@@ -9,6 +9,9 @@ import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Badge } from '../../components/ui/Badge';
 import { LoadingSpinner, EmptyState } from '../../components/ui/EmptyState';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { ErrorBanner } from '../../components/ui/ErrorBanner';
+import { TableContainer } from '../../components/ui/DataTable';
 import { getStockStatus } from '@infinityhub/ui';
 import { Layers, Search, Sliders, AlertTriangle, XCircle, CheckCircle2 } from 'lucide-react';
 import { StockAdjustModal } from './StockAdjustModal';
@@ -20,6 +23,7 @@ export const StockPage: React.FC = () => {
 
   const [products, setProducts] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [adjustingProduct, setAdjustingProduct] = useState<Product | null>(null);
 
@@ -34,9 +38,12 @@ export const StockPage: React.FC = () => {
   const loadStock = async () => {
     if (!tenant) return;
     setIsLoading(true);
+    setLoadError(null);
     try {
       const data = await productService.getProducts(tenant.id);
       setProducts(data);
+    } catch (err: any) {
+      setLoadError(err?.message || 'Unable to load stock overview');
     } finally {
       setIsLoading(false);
     }
@@ -71,18 +78,23 @@ export const StockPage: React.FC = () => {
 
   if (isLoading) return <LoadingSpinner text="Loading stock counts..." />;
 
+  if (loadError) {
+    return (
+      <ErrorBanner
+        title="Failed to load stock counts"
+        message={loadError}
+        onRetry={loadStock}
+      />
+    );
+  }
+
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h2 className="text-xl font-bold text-[#0F172A] tracking-tight flex items-center gap-2">
-          <Layers className="w-5 h-5 text-blue-600" />
-          Stock Levels & Inventory Health
-        </h2>
-        <p className="text-xs text-[#64748B] mt-0.5">
-          Monitor safety reorder buffers, depleted lines, and execute instant physical count adjustments.
-        </p>
-      </div>
+      <PageHeader
+        title="Stock Levels & Inventory Health"
+        subtitle="Monitor safety reorder buffers, depleted lines, and execute instant physical count adjustments."
+        icon={Layers}
+      />
 
       {/* Filter Tabs & Search */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -164,18 +176,17 @@ export const StockPage: React.FC = () => {
       </div>
 
       {/* Stock Table */}
-      <Card>
-        {filteredProducts.length === 0 ? (
-          <EmptyState
-            icon={Layers}
-            title="No matching stock records"
-            description="All products in this filter category have been resolved."
-          />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left border-collapse">
-              <thead>
-                <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-slate-500 font-semibold uppercase tracking-wider">
+      {filteredProducts.length === 0 ? (
+        <EmptyState
+          icon={Layers}
+          title="No matching stock records"
+          description="All products in this filter category have been resolved."
+        />
+      ) : (
+        <TableContainer>
+          <table className="w-full text-xs text-left border-collapse">
+            <thead>
+              <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11px] text-[#64748B] font-semibold uppercase tracking-wider">
                   <th className="py-3 px-4">Product Name</th>
                   <th className="py-3 px-4">SKU</th>
                   <th className="py-3 px-4">Category</th>
@@ -227,9 +238,8 @@ export const StockPage: React.FC = () => {
                 })}
               </tbody>
             </table>
-          </div>
-        )}
-      </Card>
+        </TableContainer>
+      )}
 
       {/* Stock Adjust Modal */}
       {adjustingProduct && (

@@ -10,6 +10,8 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../..
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { LoadingSpinner } from '../../components/ui/EmptyState';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { ErrorBanner } from '../../components/ui/ErrorBanner';
 import { formatCurrency, formatDateTime } from '@infinityhub/ui';
 import {
   Boxes,
@@ -35,6 +37,7 @@ export const DashboardPage: React.FC = () => {
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [movements, setMovements] = useState<StockMovement[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // Selected product for quick stock adjustment
   const [adjustingProduct, setAdjustingProduct] = useState<Product | null>(null);
@@ -42,6 +45,7 @@ export const DashboardPage: React.FC = () => {
   const loadDashboardData = async () => {
     if (!tenant) return;
     setIsLoading(true);
+    setLoadError(null);
     try {
       const [prods, sups, movs] = await Promise.all([
         productService.getProducts(tenant.id),
@@ -51,6 +55,8 @@ export const DashboardPage: React.FC = () => {
       setProducts(prods);
       setSuppliers(sups);
       setMovements(movs.slice(0, 6));
+    } catch (err: any) {
+      setLoadError(err?.message || 'Unable to connect to backend API');
     } finally {
       setIsLoading(false);
     }
@@ -64,6 +70,16 @@ export const DashboardPage: React.FC = () => {
     return <LoadingSpinner text="Loading business dashboard..." />;
   }
 
+  if (loadError) {
+    return (
+      <ErrorBanner
+        title="Failed to load workspace data"
+        message={loadError}
+        onRetry={loadDashboardData}
+      />
+    );
+  }
+
   // Calculated metrics
   const totalProducts = products.length;
   const lowStockProducts = products.filter(p => p.stockQuantity > 0 && p.stockQuantity <= p.minimumStock);
@@ -74,39 +90,34 @@ export const DashboardPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Top Banner / Store Welcome */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-[14px] border border-[#E2E8F0] shadow-sm">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <h2 className="text-xl font-bold text-[#0F172A] tracking-tight">{tenant?.name}</h2>
-            <Badge variant="primary" size="sm">
-              {tenant?.planName} Plan
-            </Badge>
-          </div>
-          <p className="text-xs text-[#64748B]">
-            Real-time stock levels, replenishment priorities, and store health.
-          </p>
-        </div>
+      <PageHeader
+        title={tenant?.name || 'Store Dashboard'}
+        subtitle="Real-time stock levels, replenishment priorities, and store health."
+        badge={
+          <Badge variant="primary" size="sm">
+            {tenant?.planName} Plan
+          </Badge>
+        }
+        actions={
+          <>
+            {hasPermission('inventory.purchases.create') && (
+              <Link to="/inventory/purchases/new">
+                <Button size="sm" variant="outline" icon={ShoppingCart}>
+                  New Purchase
+                </Button>
+              </Link>
+            )}
 
-        {/* Quick Action Shortcuts */}
-        <div className="flex flex-wrap items-center gap-2">
-          {hasPermission('inventory.purchases.create') && (
-            <Link to="/inventory/purchases/new">
-              <Button size="sm" variant="outline" icon={ShoppingCart}>
-                New Purchase
-              </Button>
-            </Link>
-          )}
-
-          {hasPermission('inventory.products.create') && (
-            <Link to="/inventory/products/new">
-              <Button size="sm" icon={Plus}>
-                Add Product
-              </Button>
-            </Link>
-          )}
-        </div>
-      </div>
+            {hasPermission('inventory.products.create') && (
+              <Link to="/inventory/products/new">
+                <Button size="sm" icon={Plus}>
+                  Add Product
+                </Button>
+              </Link>
+            )}
+          </>
+        }
+      />
 
       {/* KPI Cards Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

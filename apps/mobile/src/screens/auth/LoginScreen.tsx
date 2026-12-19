@@ -24,6 +24,7 @@ export const LoginScreen: React.FC<{ navigation: any }> = () => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [suspendedError, setSuspendedError] = useState('');
   const [isAuthenticating, setIsAuthenticating] = useState(false);
   const [authMessage, setAuthMessage] = useState('Verifying store credentials...');
   const [selectedSuite, setSelectedSuite] = useState<SuiteFilter>('all');
@@ -34,13 +35,20 @@ export const LoginScreen: React.FC<{ navigation: any }> = () => {
       return;
     }
     setError('');
+    setSuspendedError('');
     setIsAuthenticating(true);
     setAuthMessage('Authenticating store account...');
 
     const result = await login(email, password);
     if (!result.ok) {
       setIsAuthenticating(false);
-      setError(result.error || 'Invalid store credentials or account not found');
+      if (result.suspended) {
+        setSuspendedError(
+          result.error || 'Your store subscription is suspended. Please contact platform support.'
+        );
+      } else {
+        setError(result.error || 'Invalid store credentials or account not found');
+      }
     }
   };
 
@@ -88,6 +96,18 @@ export const LoginScreen: React.FC<{ navigation: any }> = () => {
         <View style={styles.card}>
           <Text style={styles.formTitle}>Sign in to your account</Text>
           <Text style={styles.formSubtitle}>Enter store credentials to access your terminal</Text>
+
+          {suspendedError ? (
+            <View style={[styles.errorBox, { backgroundColor: theme.colors.dangerBg, borderColor: '#FECDD3', flexDirection: 'column', alignItems: 'flex-start' }]}>
+              <Text style={[styles.errorText, { fontWeight: '800', marginBottom: 4, color: theme.colors.dangerText }]}>
+                Workspace Suspended
+              </Text>
+              <Text style={[styles.errorText, { color: theme.colors.dangerText }]}>{suspendedError}</Text>
+              <TouchableOpacity onPress={() => setSuspendedError('')} style={{ marginTop: 6 }}>
+                <Text style={{ fontSize: 11, fontWeight: '700', color: theme.colors.dangerText }}>Dismiss & Switch Account</Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
 
           {error ? (
             <View style={styles.errorBox}>

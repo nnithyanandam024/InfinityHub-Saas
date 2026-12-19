@@ -54,7 +54,7 @@ if (restoredAccess || restoredRefresh) {
 }
 
 export const authService = {
-  async getCurrentUser(): Promise<User> {
+  async getCurrentUser(): Promise<User | null> {
     if (apiClient.getAccessToken()) {
       try {
         const me = await apiClient.auth.me();
@@ -68,87 +68,44 @@ export const authService = {
       } catch (err) {
         if (!isNetworkOfflineError(err)) {
           apiClient.clearAuthTokens();
+          safeStorage.removeItem(AUTH_USER_KEY);
+          return null;
         }
       }
     }
 
     const saved = safeStorage.getItem(AUTH_USER_KEY);
-    if (saved) {
+    if (saved && apiClient.getAccessToken()) {
       try {
         return JSON.parse(saved);
       } catch {
-        // fallback
+        return null;
       }
     }
-    const defaultUser = mockStore.getTenantUsers('tenant-abc-supermarket')[0];
-    safeStorage.setItem(AUTH_USER_KEY, JSON.stringify(defaultUser));
-    return defaultUser;
+    return null;
   },
 
-  async login(email: string, password?: string, role?: Role): Promise<User> {
+  async login(email: string, password?: string, _role?: Role): Promise<User> {
     const emailNorm = email.trim().toLowerCase();
     const effectivePassword = password || 'password123';
 
-    try {
-      const res = await apiClient.auth.login(emailNorm, effectivePassword);
-      const user = res.user as User;
-      safeStorage.setItem(AUTH_USER_KEY, JSON.stringify(user));
-      if (user.tenantId) {
-        safeStorage.setItem(ACTIVE_TENANT_KEY, user.tenantId);
-      } else {
-        safeStorage.removeItem(ACTIVE_TENANT_KEY);
-      }
-      return user;
-    } catch (err) {
-      if (!isNetworkOfflineError(err)) {
-        throw err;
-      }
-    }
-
-    // Offline demo fallback only when Spring Boot API is unreachable
-    if (role === 'SUPER_ADMIN' || emailNorm === 'admin@infinityhub.io') {
-      const superAdmin = mockStore.getSuperAdmin();
-      const storedPassword = superAdmin.password || 'password123';
-      if (password && password !== storedPassword) {
-        throw new Error('Invalid email or password');
-      }
-      safeStorage.setItem(AUTH_USER_KEY, JSON.stringify(superAdmin));
+    const res = await apiClient.auth.login(emailNorm, effectivePassword);
+    const user = res.user as User;
+    safeStorage.setItem(AUTH_USER_KEY, JSON.stringify(user));
+    if (user.tenantId) {
+      safeStorage.setItem(ACTIVE_TENANT_KEY, user.tenantId);
+    } else {
       safeStorage.removeItem(ACTIVE_TENANT_KEY);
-      return superAdmin;
     }
-
-    const tenants = mockStore.getTenants();
-    for (const t of tenants) {
-      const users = mockStore.getTenantUsers(t.id);
-      const found = users.find(u => u.email.toLowerCase() === emailNorm);
-      if (found) {
-        const storedPassword = found.password || 'password123';
-        if (password && password !== storedPassword) {
-          throw new Error('Invalid email or password');
-        }
-        safeStorage.setItem(AUTH_USER_KEY, JSON.stringify(found));
-        safeStorage.setItem(ACTIVE_TENANT_KEY, t.id);
-        return found;
-      }
-    }
-
-    throw new Error('Invalid email or password');
+    return user;
   },
 
   async resetPassword(email: string, newPassword: string): Promise<void> {
     mockStore.resetUserPasswordByEmail(email, newPassword);
   },
 
-  async changePassword(userId: string, currentPassword: string, newPassword: string): Promise<void> {
-    if (apiClient.getAccessToken()) {
-      try {
-        await apiClient.auth.changePassword(currentPassword, newPassword);
-        return;
-      } catch (err) {
-        if (!isNetworkOfflineError(err)) throw err;
-      }
-    }
-    mockStore.updateUserPassword(userId, currentPassword, newPassword);
+  async changePassword(_userId: string, currentPassword: string, newPassword: string): Promise<void> {
+    await apiClient.auth.changePassword(currentPassword, newPassword);
   },
 
   async switchRole(role: Role, tenantId?: string): Promise<User> {
@@ -171,7 +128,11 @@ export const authService = {
   },
 
   async logout(): Promise<void> {
-    await apiClient.auth.logout();
+    try {
+      await apiClient.auth.logout();
+    } catch {
+      // Clear local session regardless of backend connectivity
+    }
     safeStorage.removeItem(AUTH_USER_KEY);
     safeStorage.removeItem(ACTIVE_TENANT_KEY);
     safeStorage.removeItem(ACCESS_TOKEN_KEY);

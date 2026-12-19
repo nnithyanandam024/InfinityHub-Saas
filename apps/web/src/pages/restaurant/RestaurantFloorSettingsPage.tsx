@@ -4,6 +4,7 @@ import { useTenant } from '../../context/TenantContext';
 import { useToast } from '../../context/ToastContext';
 import { restaurantService } from '../../services/restaurantService';
 import type { RestaurantSection, RestaurantTable } from '@infinityhub/types';
+import { Badge } from '../../components/ui/Badge';
 import {
   SlidersHorizontal,
   Plus,
@@ -271,20 +272,19 @@ export const RestaurantFloorSettingsPage: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Top Banner */}
-      <div className="bg-white border border-[#E2E8F0] p-6 rounded-[18px] shadow-2xs">
+      <div className="bg-white border border-[#E2E8F0] p-6 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-xl bg-orange-50 text-orange-600 border border-orange-200 flex items-center justify-center shrink-0">
-              <SlidersHorizontal className="w-6 h-6" />
+            <div className="w-11 h-11 rounded-xl bg-orange-50 text-orange-600 border border-orange-200 flex items-center justify-center shrink-0">
+              <SlidersHorizontal className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-xl font-bold text-[#0F172A] font-display">
                   Floor & Table Configuration
                 </h1>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 uppercase tracking-wider">
-                  Settings
-                </span>
+                <Badge variant="warning" size="sm">Demo Preview</Badge>
+                <Badge variant="neutral" size="sm">Settings</Badge>
               </div>
               <p className="text-xs text-slate-500 mt-0.5">
                 Customize dining areas, add or edit tables, adjust capacities, shapes, and preview layouts

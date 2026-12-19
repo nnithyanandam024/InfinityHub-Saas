@@ -119,7 +119,7 @@ export const RestaurantMenuScreen: React.FC<{ navigation: any }> = ({ navigation
       <AppHeader
         navigation={navigation}
         title="Menu & 86 Control"
-        subtitleBadge={`${stats.inStock} Available · ${stats.outOfStock} 86'd`}
+        subtitleBadge={`Demo Preview · ${stats.inStock} Avail · ${stats.outOfStock} 86'd`}
         icon="dish"
         hideScanner
         onAvatarPress={() => navigation.navigate('RestaurantAccountTab')}

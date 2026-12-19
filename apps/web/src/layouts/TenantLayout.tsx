@@ -51,7 +51,7 @@ export const TenantLayout: React.FC = () => {
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
         <Header onToggleSidebar={() => setSidebarOpen(!sidebarOpen)} />
-        <main className="flex-1 overflow-y-auto overscroll-contain p-4 lg:p-8">
+        <main className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 lg:p-8">
           <div className="max-w-7xl w-full mx-auto animate-in fade-in duration-150">
             <Outlet />
           </div>

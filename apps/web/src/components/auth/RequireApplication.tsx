@@ -32,10 +32,10 @@ export const RequireApplication: React.FC<RequireApplicationProps> = ({
     return <ScopeBoundaryPage type="super_admin_blocked" />;
   }
 
-  // Check if tenant's purchased application bundle matches required application
-  // Billing & POS natively includes full Inventory Management
+  // Check if tenant's purchased application bundle or activeModules matches required application
   const tenantAppId = tenant?.applicationId || 'inventory';
-  const effectiveApps = APPLICATION_BUNDLES[tenantAppId] || [tenantAppId];
+  const bundleApps = APPLICATION_BUNDLES[tenantAppId] || [tenantAppId];
+  const effectiveApps = Array.from(new Set([...bundleApps, ...(tenant?.activeModules || [])]));
 
   const isAllowed = Array.isArray(appId)
     ? appId.some(id => effectiveApps.includes(id))

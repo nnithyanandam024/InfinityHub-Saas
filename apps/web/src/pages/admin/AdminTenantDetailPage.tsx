@@ -4,6 +4,9 @@ import { tenantService } from '../../services/tenantService';
 import { Tenant } from '@infinityhub/types';
 import { Button } from '../../components/ui/Button';
 import { LoadingSpinner, EmptyState } from '../../components/ui/EmptyState';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { Badge } from '../../components/ui/Badge';
+import { ErrorBanner } from '../../components/ui/ErrorBanner';
 import { PLATFORM_MODULES } from '@infinityhub/constants';
 import { ArrowLeft, Building2, ShieldCheck, Check, Calendar, HardDrive, Users, Boxes } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
@@ -12,88 +15,94 @@ export const AdminTenantDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const [tenant, setTenant] = useState<Tenant | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const { showToast } = useToast();
 
-  useEffect(() => {
+  const loadTenantDetail = () => {
     if (!id) return;
     setIsLoading(true);
+    setLoadError(null);
     tenantService.getTenantById(id)
       .then(t => setTenant(t))
+      .catch((err: any) => setLoadError(err?.message || 'Unable to load tenant metadata'))
       .finally(() => setIsLoading(false));
+  };
+
+  useEffect(() => {
+    loadTenantDetail();
   }, [id]);
 
   const toggleModule = async (moduleId: string) => {
     if (!tenant) return;
     const current = [...(tenant.activeModules || [tenant.applicationId || 'inventory'])];
-    const index = current.indexOf(moduleId);
-    if (index > -1) {
-      if (moduleId === 'inventory') {
-        showToast('Core Inventory module is required for primary business tenancy', 'error');
-        return;
-      }
-      current.splice(index, 1);
-    } else {
-      current.push(moduleId);
+    const isCurrentlyEnabled = current.includes(moduleId);
+    if (isCurrentlyEnabled && moduleId === 'inventory') {
+      showToast('Core Inventory module is required for primary business tenancy', 'error');
+      return;
     }
 
-    const updated = await tenantService.updateTenantPlatformSettings(tenant.id, { activeModules: current });
-    setTenant(updated);
-    showToast(`Updated module feature flag for ${tenant.name}`, 'success');
+    try {
+      const updated = await tenantService.toggleTenantModule(tenant.id, moduleId, !isCurrentlyEnabled);
+      setTenant(updated);
+      showToast(`Updated module "${moduleId}" for ${tenant.name}`, 'success');
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to update module flag', 'error');
+    }
   };
 
   const toggleStatus = async () => {
     if (!tenant) return;
     const newStatus = tenant.status === 'active' ? 'suspended' : 'active';
-    const updated = await tenantService.updateTenantPlatformSettings(tenant.id, { status: newStatus as any });
-    setTenant(updated);
-    showToast(`Account status set to ${newStatus.toUpperCase()}`, 'info');
+    try {
+      const updated = await tenantService.updateTenantPlatformSettings(tenant.id, { status: newStatus as any });
+      setTenant(updated);
+      showToast(`Account status set to ${newStatus.toUpperCase()}`, 'info');
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to update account status', 'error');
+    }
   };
 
   if (isLoading) return <LoadingSpinner text="Fetching tenant metadata..." />;
+  if (loadError) {
+    return (
+      <ErrorBanner
+        title="Failed to load tenant metadata"
+        message={loadError}
+        onRetry={loadTenantDetail}
+      />
+    );
+  }
   if (!tenant) return <EmptyState title="Tenant Not Found" description="Could not locate tenant record." />;
 
   const u = tenant.usage;
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <Link
-            to="/admin/tenants"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 mb-2 transition-colors"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            Back to Tenants Directory
-          </Link>
-          <div className="flex items-center gap-3">
-            <h2 className="text-xl font-bold text-[#0F172A] tracking-tight font-display">{tenant.name}</h2>
-            <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase ${
+      <PageHeader
+        title={tenant.name}
+        subtitle={`Slug: ${tenant.slug} · Plan: ${tenant.planName}`}
+        backTo="/admin/tenants"
+        backLabel="Back to Tenants Directory"
+        badge={
+          <Badge variant={tenant.status === 'active' ? 'success' : 'warning'} size="sm" className="uppercase">
+            {tenant.status}
+          </Badge>
+        }
+        actions={
+          <Button
+            size="sm"
+            variant="outline"
+            className={
               tenant.status === 'active'
-                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                : 'bg-amber-50 text-amber-700 border border-amber-200'
-            }`}>
-              {tenant.status}
-            </span>
-          </div>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Slug: <span className="font-mono font-medium text-slate-700">{tenant.slug}</span> · Plan: {tenant.planName}
-          </p>
-        </div>
-
-        <Button
-          size="sm"
-          variant="outline"
-          className={`h-8 text-xs ${
-            tenant.status === 'active'
-              ? 'text-rose-600 border-rose-200 hover:bg-rose-50'
-              : 'text-emerald-600 border-emerald-200 hover:bg-emerald-50'
-          }`}
-          onClick={toggleStatus}
-        >
-          {tenant.status === 'active' ? 'Suspend Account' : 'Reactivate Account'}
-        </Button>
-      </div>
+                ? 'text-rose-600 border-rose-200 hover:bg-rose-50'
+                : 'text-emerald-600 border-emerald-200 hover:bg-emerald-50'
+            }
+            onClick={toggleStatus}
+          >
+            {tenant.status === 'active' ? 'Suspend Account' : 'Reactivate Account'}
+          </Button>
+        }
+      />
 
       {/* Quota & Resource Usage Metrics */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

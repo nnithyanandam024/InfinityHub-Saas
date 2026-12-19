@@ -3,6 +3,7 @@ import { useTenant } from '../../context/TenantContext';
 import { useToast } from '../../context/ToastContext';
 import { restaurantService } from '../../services/restaurantService';
 import type { RestaurantWasteLog, TableTransferAudit, RestaurantOrder } from '@infinityhub/types';
+import { Badge } from '../../components/ui/Badge';
 import {
   ShieldAlert,
   Printer,
@@ -79,20 +80,19 @@ export const RestaurantAuditPage: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="bg-white border border-[#E2E8F0] p-6 rounded-[18px] shadow-2xs">
+      <div className="bg-white border border-[#E2E8F0] p-6 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center shrink-0">
-              <ShieldAlert className="w-6 h-6" />
+            <div className="w-11 h-11 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center shrink-0">
+              <ShieldAlert className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-xl font-bold text-[#0F172A] font-display">
                   Restaurant Anti-Theft & Manager Control Audit
                 </h1>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 uppercase tracking-wider">
-                  Loophole Guards
-                </span>
+                <Badge variant="warning" size="sm">Demo Preview</Badge>
+                <Badge variant="danger" size="sm">Loophole Guards</Badge>
               </div>
               <p className="text-xs text-slate-500 mt-0.5">
                 Surveillance and fraud prevention log for void KOTs, kitchen spoilage, duplicate check reprints, and table transfers.
@@ -192,7 +192,7 @@ export const RestaurantAuditPage: React.FC = () => {
 
       {/* TAB 1: Kitchen Waste & Void KOTs */}
       {activeTab === 'waste' && (
-        <div className="bg-white border border-[#E2E8F0] rounded-[18px] overflow-hidden shadow-2xs">
+        <div className="bg-white border border-[#E2E8F0] rounded-xl overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
           <div className="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700">
               Kitchen Waste Register (Voided Dishes)
@@ -245,7 +245,7 @@ export const RestaurantAuditPage: React.FC = () => {
 
       {/* TAB 2: Duplicate Bill Reprints */}
       {activeTab === 'reprints' && (
-        <div className="bg-white border border-[#E2E8F0] rounded-[18px] overflow-hidden shadow-2xs">
+        <div className="bg-white border border-[#E2E8F0] rounded-xl overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
           <div className="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700">
               Duplicate Pro-Forma Check Reprints
@@ -290,7 +290,7 @@ export const RestaurantAuditPage: React.FC = () => {
 
       {/* TAB 3: Table Movements */}
       {activeTab === 'transfers' && (
-        <div className="bg-white border border-[#E2E8F0] rounded-[18px] overflow-hidden shadow-2xs">
+        <div className="bg-white border border-[#E2E8F0] rounded-xl overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
           <div className="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700">
               Table Transfer & Lineage Audit Log

@@ -7,7 +7,7 @@ export const Card: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({
 }) => {
   return (
     <div
-      className={`bg-white rounded-[14px] border border-[#E2E8F0] shadow-[0_1px_3px_0_rgba(0,0,0,0.04)] overflow-hidden ${className}`}
+      className={`bg-white rounded-xl border border-[#E2E8F0] shadow-[0_1px_2px_0_rgba(15,23,42,0.04)] overflow-hidden ${className}`}
       {...props}
     >
       {children}

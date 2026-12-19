@@ -3,6 +3,7 @@ import { useTenant } from '../../context/TenantContext';
 import { useToast } from '../../context/ToastContext';
 import { useEntitlements } from '../../hooks/useEntitlements';
 import { restaurantService } from '../../services/restaurantService';
+import { Badge } from '../../components/ui/Badge';
 import type {
   RestaurantSection,
   RestaurantTable,
@@ -252,30 +253,23 @@ export const RestaurantTablesPage: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Top Banner & Telemetry KPIs */}
-      <div className="bg-white border border-[#E2E8F0] p-6 rounded-[18px] shadow-2xs">
+      <div className="bg-white border border-[#E2E8F0] p-6 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-xl bg-orange-50 text-orange-600 border border-orange-200 flex items-center justify-center shrink-0">
-              <UtensilsCrossed className="w-6 h-6" />
+            <div className="w-11 h-11 rounded-xl bg-orange-50 text-orange-600 border border-orange-200 flex items-center justify-center shrink-0">
+              <UtensilsCrossed className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-xl font-bold text-[#0F172A] font-display">
                   {tenant?.name || 'XYZ Gourmet Bistro'} · Floor Plan & Tables
                 </h1>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 uppercase tracking-wider flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                  Live Floor
-                </span>
+                <Badge variant="warning" size="sm">Demo Preview</Badge>
+                <Badge variant="success" size="sm">Live Floor</Badge>
                 {!hasFeature('restaurant_kds') ? (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
-                    Starter · Direct Table Billing
-                  </span>
+                  <Badge variant="primary" size="sm">Starter · Direct Billing</Badge>
                 ) : (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200 flex items-center gap-1">
-                    <ChefHat className="w-3 h-3 text-purple-600" />
-                    Pro KDS Synced
-                  </span>
+                  <Badge variant="info" size="sm">Pro KDS Synced</Badge>
                 )}
               </div>
               <p className="text-xs text-slate-500 mt-0.5">

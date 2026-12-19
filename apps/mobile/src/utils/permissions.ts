@@ -12,7 +12,7 @@ export function canEditProducts(role?: Role): boolean {
 
 export function canAdjustStock(role?: Role): boolean {
   if (!role) return false;
-  return role === 'SUPER_ADMIN' || role === 'TENANT_OWNER' || role === 'MANAGER' || role === 'STAFF';
+  return role === 'SUPER_ADMIN' || role === 'TENANT_OWNER' || role === 'MANAGER';
 }
 
 export function canManageSettings(role?: Role): boolean {

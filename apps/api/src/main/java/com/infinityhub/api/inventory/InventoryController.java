@@ -1,5 +1,7 @@
 package com.infinityhub.api.inventory;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.infinityhub.api.common.ApiException;
 import com.infinityhub.api.platform.TenantEntity;
 import com.infinityhub.api.platform.TenantRepository;
@@ -15,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -29,6 +32,7 @@ public class InventoryController {
     private final PurchaseRepository purchaseRepository;
     private final StockLedgerRepository stockLedgerRepository;
     private final TenantRepository tenantRepository;
+    private final ObjectMapper objectMapper;
 
     public InventoryController(
             InventoryService inventoryService,
@@ -36,13 +40,15 @@ public class InventoryController {
             SupplierRepository supplierRepository,
             PurchaseRepository purchaseRepository,
             StockLedgerRepository stockLedgerRepository,
-            TenantRepository tenantRepository) {
+            TenantRepository tenantRepository,
+            ObjectMapper objectMapper) {
         this.inventoryService = inventoryService;
         this.categoryRepository = categoryRepository;
         this.supplierRepository = supplierRepository;
         this.purchaseRepository = purchaseRepository;
         this.stockLedgerRepository = stockLedgerRepository;
         this.tenantRepository = tenantRepository;
+        this.objectMapper = objectMapper;
     }
 
     public record AdjustStockRequest(
@@ -52,6 +58,7 @@ public class InventoryController {
     ) {}
 
     public record CategoryRequest(@NotBlank String name, String description, String status) {}
+    public record CategoryUpdateRequest(String name, String description, String status) {}
 
     public record SupplierRequest(
             @NotBlank String name,
@@ -61,6 +68,24 @@ public class InventoryController {
             String address,
             String taxNumber,
             String status
+    ) {}
+
+    public record SupplierUpdateRequest(
+            String name,
+            String companyName,
+            String phone,
+            String email,
+            String address,
+            String taxNumber,
+            String status
+    ) {}
+
+    public record BusinessSettingsRequest(
+            String name,
+            String email,
+            String phone,
+            String address,
+            Map<String, Object> settings
     ) {}
 
     @GetMapping("/data")
@@ -136,6 +161,21 @@ public class InventoryController {
         return categoryRepository.save(cat);
     }
 
+    @PutMapping("/categories/{id}")
+    @PreAuthorize("hasAnyRole('TENANT_OWNER', 'MANAGER')")
+    public CategoryEntity updateCategory(
+            @PathVariable String id,
+            @RequestBody CategoryUpdateRequest request) {
+        return inventoryService.updateCategory(id, request.name(), request.description(), request.status());
+    }
+
+    @DeleteMapping("/categories/{id}")
+    @PreAuthorize("hasAnyRole('TENANT_OWNER', 'MANAGER')")
+    public Map<String, Object> deleteCategory(@PathVariable String id) {
+        inventoryService.deleteCategory(id);
+        return Map.of("success", true);
+    }
+
     @GetMapping("/suppliers")
     @Transactional(readOnly = true)
     public List<SupplierEntity> listSuppliers() {
@@ -161,6 +201,30 @@ public class InventoryController {
         return supplierRepository.save(sup);
     }
 
+    @PutMapping("/suppliers/{id}")
+    @PreAuthorize("hasAnyRole('TENANT_OWNER', 'MANAGER')")
+    public SupplierEntity updateSupplier(
+            @PathVariable String id,
+            @RequestBody SupplierUpdateRequest request) {
+        return inventoryService.updateSupplier(
+                id,
+                request.name(),
+                request.companyName(),
+                request.phone(),
+                request.email(),
+                request.address(),
+                request.taxNumber(),
+                request.status()
+        );
+    }
+
+    @DeleteMapping("/suppliers/{id}")
+    @PreAuthorize("hasAnyRole('TENANT_OWNER', 'MANAGER')")
+    public Map<String, Object> deleteSupplier(@PathVariable String id) {
+        inventoryService.deleteSupplier(id);
+        return Map.of("success", true);
+    }
+
     @GetMapping("/purchases")
     @Transactional(readOnly = true)
     public List<PurchaseEntity> listPurchases() {
@@ -174,6 +238,43 @@ public class InventoryController {
             @RequestBody InventoryService.PurchaseRequest request,
             @AuthenticationPrincipal AuthenticatedPrincipal principal) {
         return inventoryService.recordPurchase(request, principal);
+    }
+
+    @DeleteMapping("/purchases/{id}")
+    @PreAuthorize("hasAnyRole('TENANT_OWNER', 'MANAGER')")
+    public Map<String, Object> deletePurchase(
+            @PathVariable String id,
+            @AuthenticationPrincipal AuthenticatedPrincipal principal) {
+        inventoryService.deletePurchase(id, principal);
+        return Map.of("success", true);
+    }
+
+    @PatchMapping("/settings")
+    @PreAuthorize("hasRole('TENANT_OWNER')")
+    @Transactional
+    public TenantEntity updateBusinessSettings(@RequestBody BusinessSettingsRequest request) {
+        String tenantId = TenantContext.requireTenantId();
+        TenantEntity tenant = tenantRepository.findById(tenantId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Tenant not found"));
+
+        if (request.name() != null && !request.name().isBlank()) tenant.setName(request.name().trim());
+        if (request.email() != null && !request.email().isBlank()) tenant.setEmail(request.email().trim());
+        if (request.phone() != null && !request.phone().isBlank()) tenant.setPhone(request.phone().trim());
+        if (request.address() != null) tenant.setAddress(request.address().trim());
+
+        if (request.settings() != null) {
+            try {
+                Map<String, Object> merged = new HashMap<>(
+                        objectMapper.readValue(tenant.getSettingsJson(), new TypeReference<>() {})
+                );
+                merged.putAll(request.settings());
+                tenant.setSettingsJson(objectMapper.writeValueAsString(merged));
+            } catch (Exception ex) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Invalid settings payload");
+            }
+        }
+        tenant.setUpdatedAt(Instant.now());
+        return tenantRepository.save(tenant);
     }
 
     @PostMapping("/stock/adjust")

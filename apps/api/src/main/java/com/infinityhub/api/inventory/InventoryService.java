@@ -255,6 +255,72 @@ public class InventoryService {
         return purchaseRepository.save(purchase);
     }
 
+    @Transactional
+    public CategoryEntity updateCategory(String categoryId, String name, String description, String status) {
+        CategoryEntity cat = categoryRepository.findById(categoryId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Category not found"));
+        if (name != null && !name.isBlank()) cat.setName(name.trim());
+        if (description != null) cat.setDescription(description);
+        if (status != null && !status.isBlank()) cat.setStatus(status.trim());
+        cat.setUpdatedAt(Instant.now());
+        return categoryRepository.save(cat);
+    }
+
+    @Transactional
+    public void deleteCategory(String categoryId) {
+        CategoryEntity cat = categoryRepository.findById(categoryId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Category not found"));
+        categoryRepository.delete(cat);
+    }
+
+    @Transactional
+    public SupplierEntity updateSupplier(
+            String supplierId,
+            String name,
+            String companyName,
+            String phone,
+            String email,
+            String address,
+            String taxNumber,
+            String status) {
+        SupplierEntity sup = supplierRepository.findById(supplierId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Supplier not found"));
+        if (name != null && !name.isBlank()) sup.setName(name.trim());
+        if (companyName != null && !companyName.isBlank()) sup.setCompanyName(companyName.trim());
+        if (phone != null && !phone.isBlank()) sup.setPhone(phone.trim());
+        if (email != null && !email.isBlank()) sup.setEmail(email.trim());
+        if (address != null) sup.setAddress(address);
+        if (taxNumber != null) sup.setTaxNumber(taxNumber);
+        if (status != null && !status.isBlank()) sup.setStatus(status.trim());
+        sup.setUpdatedAt(Instant.now());
+        return supplierRepository.save(sup);
+    }
+
+    @Transactional
+    public void deleteSupplier(String supplierId) {
+        SupplierEntity sup = supplierRepository.findById(supplierId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Supplier not found"));
+        supplierRepository.delete(sup);
+    }
+
+    @Transactional
+    public void deletePurchase(String purchaseId, AuthenticatedPrincipal actor) {
+        PurchaseEntity purchase = purchaseRepository.findById(purchaseId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Purchase not found"));
+        for (PurchaseItemEntity item : purchase.getItems()) {
+            applyStockDelta(
+                    item.getProductId(),
+                    -item.getQuantity(),
+                    StockLedgerEntity.MovementType.ADJUSTMENT,
+                    "Reversed deleted purchase " + purchase.getInvoiceNumber(),
+                    purchase.getId(),
+                    actor.userId(),
+                    actor.name()
+            );
+        }
+        purchaseRepository.delete(purchase);
+    }
+
     @Transactional(readOnly = true)
     public Map<String, Object> getValuationSummary() {
         List<ProductEntity> products = productRepository.findAll();

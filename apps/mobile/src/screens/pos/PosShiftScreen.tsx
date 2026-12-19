@@ -329,7 +329,7 @@ const styles = StyleSheet.create({
   expectedCardLabel: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#94A3B8',
+    color: theme.colors.muted,
     textTransform: 'uppercase',
     letterSpacing: 0.6
   },

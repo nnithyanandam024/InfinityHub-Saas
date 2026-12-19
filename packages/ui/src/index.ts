@@ -6,21 +6,33 @@ export const DESIGN_TOKENS = {
     navy: '#0F172A',
     navyLight: '#1E293B',
     body: '#475569',
+    muted: '#64748B',
     background: '#F8FAFC',
+    surfaceSubtle: '#F1F5F9',
     border: '#E2E8F0',
     card: '#FFFFFF',
     success: '#16A34A',
+    successBg: '#ECFDF5',
     warning: '#F59E0B',
-    danger: '#DC2626'
+    warningBg: '#FFFBEB',
+    danger: '#DC2626',
+    dangerBg: '#FEF2F2',
+    info: '#0EA5E9',
+    infoBg: '#F0F9FF'
   },
   fonts: {
     sans: "'Inter', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif"
   },
   radii: {
-    button: '10px',
-    card: '14px',
-    badge: '6px',
+    button: '8px',
+    card: '12px',
+    badge: '9999px',
     input: '8px'
+  },
+  spacing: {
+    cardPadding: '20px',
+    sectionGap: '24px',
+    gridGap: '16px'
   },
   shadows: {
     soft: '0 4px 20px -2px rgba(15, 23, 42, 0.05), 0 2px 8px -1px rgba(15, 23, 42, 0.03)',

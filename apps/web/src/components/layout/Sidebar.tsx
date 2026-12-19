@@ -4,7 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useTenant } from '../../context/TenantContext';
 import { useEntitlements } from '../../hooks/useEntitlements';
 import { PlanUpgradeModal } from '../subscription/PlanUpgradeModal';
-import { PLATFORM_MODULES } from '@infinityhub/constants';
+import { Badge } from '../ui/Badge';
 import {
   LayoutDashboard,
   Boxes,
@@ -15,16 +15,6 @@ import {
   Store,
   Building,
   UserCog,
-  Award,
-  PackageCheck,
-  Warehouse,
-  ArrowLeftRight,
-  ClipboardCheck,
-  CalendarClock,
-  Binary,
-  BellRing,
-  FileSpreadsheet,
-  TrendingUp,
   Receipt,
   Banknote,
   Users,
@@ -33,7 +23,8 @@ import {
   ChefHat,
   CookingPot,
   ShieldAlert,
-  SlidersHorizontal
+  SlidersHorizontal,
+  X
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -48,15 +39,16 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
   const location = useLocation();
 
-  const isPosApp = tenant?.applicationId === 'pos';
-  const isRestaurantApp = tenant?.applicationId === 'restaurant';
+  const activeModules = tenant?.activeModules || [];
+  const isPosApp = tenant?.applicationId === 'pos' || activeModules.includes('pos');
+  const isRestaurantApp = tenant?.applicationId === 'restaurant' || activeModules.includes('restaurant');
 
   // Standardized button styling for uniform visual rhythm and alignment
   const getNavLinkClass = (isActive: boolean) =>
-    `flex items-center gap-3 px-3 py-2 text-xs rounded-lg transition-colors font-medium ${
+    `flex items-center gap-3 px-3 py-2 text-xs rounded-lg transition-colors whitespace-nowrap ${
       isActive
-        ? 'bg-blue-50 text-blue-700 font-semibold border border-blue-100 shadow-2xs'
-        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/70 border border-transparent'
+        ? 'bg-blue-50 text-blue-700 font-semibold border border-blue-100'
+        : 'text-[#475569] font-medium hover:text-[#0F172A] hover:bg-slate-100/70 border border-transparent'
     }`;
 
   return (
@@ -76,18 +68,28 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
         }`}
       >
         {/* Brand Header */}
-        <div className="h-16 px-6 flex items-center gap-3 border-b border-[#E2E8F0] shrink-0">
-          <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white font-bold text-base shadow-sm">
-            ∞
+        <div className="h-16 px-5 flex items-center justify-between border-b border-[#E2E8F0] shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white font-bold text-base shadow-sm shrink-0">
+              ∞
+            </div>
+            <div className="flex flex-col min-w-0">
+              <span className="text-sm font-bold tracking-tight text-[#0F172A] font-display truncate">
+                InfinityHub
+              </span>
+              <span className="text-[10px] text-blue-600 font-bold uppercase tracking-wider truncate">
+                {isRestaurantApp ? 'Restaurant Ops' : isPosApp ? 'Billing & POS' : 'Inventory App'}
+              </span>
+            </div>
           </div>
-          <div className="flex flex-col">
-            <span className="text-sm font-bold tracking-tight text-[#0F172A] font-display">
-              InfinityHub
-            </span>
-            <span className="text-[10px] text-blue-600 font-bold uppercase tracking-wider">
-              {isRestaurantApp ? 'Restaurant Ops' : isPosApp ? 'Billing & POS' : 'Inventory App'}
-            </span>
-          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="lg:hidden p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors"
+            aria-label="Close navigation menu"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
 
         {/* Tenant Switcher Brief */}
@@ -121,8 +123,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
           {/* SECTION 1A: RESTAURANT OPERATIONS (When Restaurant app is active) */}
           {isRestaurantApp && (
             <div>
-              <div className="px-3 mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                Restaurant Ops
+              <div className="px-3 mb-2 flex items-center justify-between gap-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Restaurant Ops
+                </span>
+                <Badge variant="warning" size="sm">Demo Preview</Badge>
               </div>
               <nav className="space-y-1">
                 <NavLink
@@ -216,8 +221,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
                   onClick={onClose}
                   className={({ isActive }) => getNavLinkClass(isActive)}
                 >
-                  <FileSpreadsheet className="w-4 h-4 shrink-0" />
-                  <span>Invoices & Receipts</span>
+                  <Receipt className="w-4 h-4 shrink-0" />
+                  <span className="truncate">Invoices & Receipts</span>
                 </NavLink>
 
                 <NavLink
@@ -290,30 +295,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
               </NavLink>
 
               <NavLink
-                to="/inventory/brands"
-                onClick={onClose}
-                className={({ isActive }) => getNavLinkClass(isActive)}
-              >
-                <Award className="w-4 h-4 shrink-0" />
-                <span>Brands</span>
-              </NavLink>
-
-              <NavLink
                 to="/inventory/stock"
                 onClick={onClose}
                 className={({ isActive }) => getNavLinkClass(isActive)}
               >
                 <Layers className="w-4 h-4 shrink-0" />
                 <span>Stock & Ledger</span>
-              </NavLink>
-
-              <NavLink
-                to="/inventory/stocktake"
-                onClick={onClose}
-                className={({ isActive }) => getNavLinkClass(isActive)}
-              >
-                <ClipboardCheck className="w-4 h-4 shrink-0" />
-                <span>Stocktake Audit</span>
               </NavLink>
             </nav>
           </div>
@@ -351,131 +338,16 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
             </nav>
           </div>
 
-          {/* SECTION 4: PROFESSIONAL KITS & BULK TOOLS */}
-          {(hasFeature('bundles') || hasFeature('bulk_import')) && (
+          {/* SECTION 6: VALUATION & REPORTS */}
+          {hasPermission('inventory.reports.view') && (
             <div>
               <div className="px-3 mb-2 flex items-center justify-between">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  Catalog Tools
+                  Analytics
                 </span>
-                <span className="text-[9px] font-semibold text-blue-600 bg-blue-50 px-1.5 py-0.2 rounded">PRO</span>
               </div>
 
               <nav className="space-y-1">
-                {hasFeature('bundles') && (
-                  <NavLink
-                    to="/inventory/bundles"
-                    onClick={onClose}
-                    className={({ isActive }) => getNavLinkClass(isActive)}
-                  >
-                    <PackageCheck className="w-4 h-4 shrink-0" />
-                    <span>Bundles & Kits</span>
-                  </NavLink>
-                )}
-
-                {hasFeature('bulk_import') && (
-                  <NavLink
-                    to="/inventory/import"
-                    onClick={onClose}
-                    className={({ isActive }) => getNavLinkClass(isActive)}
-                  >
-                    <FileSpreadsheet className="w-4 h-4 shrink-0" />
-                    <span>CSV Bulk Import</span>
-                  </NavLink>
-                )}
-              </nav>
-            </div>
-          )}
-
-          {/* SECTION 5: WAREHOUSING & TRANSFERS */}
-          {hasFeature('warehouses') && (
-            <div>
-              <div className="px-3 mb-2 flex items-center justify-between">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  Warehousing
-                </span>
-                <span className="text-[9px] font-semibold text-blue-600 bg-blue-50 px-1.5 py-0.2 rounded">PRO</span>
-              </div>
-
-              <nav className="space-y-1">
-                <NavLink
-                  to="/inventory/warehouses"
-                  onClick={onClose}
-                  className={({ isActive }) => getNavLinkClass(isActive)}
-                >
-                  <Warehouse className="w-4 h-4 shrink-0" />
-                  <span>Warehouses & Bins</span>
-                </NavLink>
-
-                {hasFeature('transfers') && (
-                  <NavLink
-                    to="/inventory/transfers"
-                    onClick={onClose}
-                    className={({ isActive }) => getNavLinkClass(isActive)}
-                  >
-                    <ArrowLeftRight className="w-4 h-4 shrink-0" />
-                    <span>Stock Transfers</span>
-                  </NavLink>
-                )}
-              </nav>
-            </div>
-          )}
-
-          {/* SECTION 6: TRACKING, INTELLIGENCE & VALUATION */}
-          <div>
-            <div className="px-3 mb-2 flex items-center justify-between">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                Tracking & Analytics
-              </span>
-            </div>
-
-            <nav className="space-y-1">
-              {hasFeature('batches') && (
-                <NavLink
-                  to="/inventory/batches"
-                  onClick={onClose}
-                  className={({ isActive }) => getNavLinkClass(isActive)}
-                >
-                  <CalendarClock className="w-4 h-4 shrink-0" />
-                  <span>Batches & Expiry</span>
-                </NavLink>
-              )}
-
-              {hasFeature('serial_numbers') && (
-                <NavLink
-                  to="/inventory/serials"
-                  onClick={onClose}
-                  className={({ isActive }) => getNavLinkClass(isActive)}
-                >
-                  <Binary className="w-4 h-4 shrink-0" />
-                  <span className="flex-1">Serial Numbers</span>
-                  <span className="text-[8px] font-bold px-1 bg-purple-50 text-purple-700 rounded">BIZ</span>
-                </NavLink>
-              )}
-
-              {hasFeature('reorder') && (
-                <NavLink
-                  to="/inventory/reorder"
-                  onClick={onClose}
-                  className={({ isActive }) => getNavLinkClass(isActive)}
-                >
-                  <BellRing className="w-4 h-4 shrink-0" />
-                  <span>Reorder Alerts</span>
-                </NavLink>
-              )}
-
-              {hasFeature('forecasting') && (
-                <NavLink
-                  to="/inventory/forecasting"
-                  onClick={onClose}
-                  className={({ isActive }) => getNavLinkClass(isActive)}
-                >
-                  <TrendingUp className="w-4 h-4 shrink-0" />
-                  <span>Demand Forecasting</span>
-                </NavLink>
-              )}
-
-              {hasPermission('inventory.reports.view') && (
                 <NavLink
                   to="/inventory/reports"
                   onClick={onClose}
@@ -484,9 +356,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
                   <BarChart3 className="w-4 h-4 shrink-0" />
                   <span>Valuation & Reports</span>
                 </NavLink>
-              )}
-            </nav>
-          </div>
+              </nav>
+            </div>
+          )}
 
           {/* SECTION 7: STORE SETTINGS */}
           {(hasPermission('settings.business.view') || hasPermission('settings.users.view') || isRestaurantApp) && (
